@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support Desk</title>
+<style>
+  :root {
+    --bg: #F5F7FB; --panel: #FFFFFF; --ink: #15203A; --muted: #58627A; --line: #D9DEE9;
+    --accent: #E09A0B; --accent-soft: #FCEFD2; --good: #15803D; --good-soft: #E3F4EA; --bad: #C2410C; --bad-soft: #FDECE4;
+    --font: -apple-system, "Segoe UI", system-ui, sans-serif; --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0E1320; --panel: #171E2E; --ink: #E7EAF3; --muted: #9BA4BA; --line: #2A3348;
+            --accent: #F2B233; --accent-soft: #3A2E12; --good: #4ADE80; --good-soft: #12301F; --bad: #FB923C; --bad-soft: #3A1E12; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); }
+  header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 1.1rem; margin: 0; }
+  .chip { font: 500 .8rem/1 var(--mono); padding: 6px 10px; border-radius: 999px; background: var(--accent-soft); }
+  .spacer { flex: 1; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 20px 0; max-width: 1000px; margin: 0 auto; }
+  nav button { border-radius: 8px 8px 0 0; border-bottom: none; }
+  nav button.on { background: var(--panel); border-color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+  main { max-width: 1000px; margin: 0 auto; padding: 0 20px 40px; }
+  section { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 0 10px 10px 10px; padding: 18px 20px; }
+  section.on { display: block; }
+  h2 { font-size: 1.05rem; margin: 0 0 4px; }
+  .what { color: var(--muted); margin: 0 0 14px; }
+  .endpoint { font: 600 .8rem var(--mono); color: var(--accent); }
+  button .endpoint { color: #1d1400; opacity: .7; font-weight: 500; }
+  textarea, input[type=text] { width: 100%; font: 15px/1.4 var(--font); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  textarea { resize: vertical; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  button { font: 600 .9rem var(--font); border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 8px 14px; cursor: pointer; }
+  button.go { background: var(--accent); border-color: var(--accent); color: #1d1400; }
+  button:disabled { opacity: .5; cursor: wait; }
+  button:focus-visible, textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .out { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-top: 10px; white-space: pre-wrap; word-wrap: break-word; }
+  .out:empty { display: none; }
+  .meta { display: block; margin-top: 8px; font: .78rem var(--mono); color: var(--muted); }
+  .raw { font: .78rem/1.45 var(--mono); color: var(--muted); background: var(--bg); border-radius: 6px; padding: 8px 10px; margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .raw::before { content: "what the model sent: "; color: var(--ink); font-weight: 600; }
+  .err { border-color: var(--bad); color: var(--bad); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 720px) { .two { grid-template-columns: 1fr; } }
+  .card h3 { margin: 0 0 8px; font-size: .95rem; }
+  .card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; font-size: .92rem; }
+  .card dt { color: var(--muted); }
+  .card dd { margin: 0; font-weight: 600; }
+  .decision { margin-top: 10px; padding: 8px 10px; border-radius: 6px; font-weight: 600; }
+  .decision { background: var(--accent-soft); }
+  .chat { display: flex; flex-direction: column; gap: 10px; min-height: 120px; max-height: 440px; overflow-y: auto; padding: 4px 0; }
+  .msg { max-width: 85%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; }
+  .msg.me { align-self: flex-end; background: var(--ink); color: var(--bg); }
+  .msg.bot { align-self: flex-start; border: 1px solid var(--line); }
+  label.toggle { display: flex; gap: 6px; align-items: center; font-size: .9rem; color: var(--muted); cursor: pointer; }
+  ol.hits { margin: 10px 0 0; padding-left: 22px; font: .9rem var(--mono); }
+  ol.hits li { margin: 4px 0; }
+  .free { color: var(--good); font-weight: 600; }
+  .hint { font-size: .85rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Food delivery · support desk</h1>
+  <span class="chip" id="who" title="Step 2: GET /info asks IChatClient who it is">connecting…</span>
+  <span class="spacer"></span>
+  <span class="chip" id="calls" title="Real model calls since the API started (counted by CallLogger)">model calls: –</span>
+</header>
+
+<nav id="tabs">
+  <button data-tab="s1" class="on">1 · One line</button>
+  <button data-tab="s2">2 · Provider</button>
+  <button data-tab="s3">3 · Policy answer</button>
+  <button data-tab="s4">4 · Triage a ticket</button>
+  <button data-tab="s5">5–6 · Chat</button>
+  <button data-tab="s7">7 · FAQ cache</button>
+</nav>
+
+<main>
+  <!-- Step 1 -->
+  <section id="s1" class="on">
+    <h2>Step 1 · One question, one line of code <span class="endpoint">POST /ask</span></h2>
+    <p class="what">No system message, no options: just <code>chat.GetResponseAsync(question)</code>.</p>
+    <textarea id="s1q" rows="2">A customer says their order is 50 minutes late. Write a one-line apology.</textarea>
+    <div class="row"><button class="go" id="s1go">Ask</button></div>
+    <div class="out" id="s1out"></div>
+  </section>
+
+  <!-- Step 2 -->
+  <section id="s2">
+    <h2>Step 2 · Which model is behind <code>IChatClient</code>? <span class="endpoint">GET /info</span></h2>
+    <p class="what">The endpoints never know. Only <code>AiProvider.cs</code> does. To switch: stop the app, change <code>"Provider"</code> in <code>appsettings.json</code> to <code>"Ollama"</code> (or back to <code>"OpenAI"</code>), run again, reload this page.</p>
+    <div class="row"><button class="go" id="s2go">Ask the client who it is</button></div>
+    <div class="out" id="s2out"></div>
+  </section>
+
+  <!-- Step 3 -->
+  <section id="s3">
+    <h2>Step 3 · Answer a ticket from the policy <span class="endpoint">POST /support</span></h2>
+    <p class="what">A system message holds the refund policy. The assistant only knows what's in it.</p>
+    <div class="row">
+      <button data-fill="s3q" data-text="My pizza arrived cold. What can you do?">Cold pizza (in the policy)</button>
+      <button data-fill="s3q" data-text="Can I pay with cash on delivery?">Cash on delivery (not in the policy)</button>
+    </div>
+    <textarea id="s3q" rows="2">My pizza arrived cold. What can you do?</textarea>
+    <div class="row"><button class="go" id="s3go">Answer the ticket</button></div>
+    <div class="out" id="s3out"></div>
+  </section>
+
+  <!-- Step 4 -->
+  <section id="s4">
+    <h2>Step 4 · Ticket in, C# object out</h2>
+    <p class="what">Same ticket, two endpoints. <b>4A</b> is the one-liner with default settings. <b>4B</b> adds strict schema and strict parsing. Run 4A a few times on GPT.</p>
+    <div class="row">
+      <button data-fill="s4q" data-text="Someone ordered 5 meals on my account at 3am to an address I don't know. It wasn't me. I've changed my password but I'm scared they'll use my saved card again.">3am orders</button>
+      <button data-fill="s4q" data-text="I paid €32 for my order 90 minutes ago. The app says &quot;delivered&quot; but nothing came to my door. My kids are hungry, please help!!">Missing order</button>
+      <button data-fill="s4q" data-text="How do I change the email address on my account? I moved jobs and lost access to the old one. No rush.">Change email</button>
+    </div>
+    <textarea id="s4q" rows="3">Someone ordered 5 meals on my account at 3am to an address I don't know. It wasn't me. I've changed my password but I'm scared they'll use my saved card again.</textarea>
+    <div class="row">
+      <button class="go" id="s4a">4A · one line <span class="endpoint">/triage/one-line</span></button>
+      <button class="go" id="s4b">4B · strict <span class="endpoint">/triage</span></button>
+    </div>
+    <div class="two">
+      <div class="out card" id="s4aout"></div>
+      <div class="out card" id="s4bout"></div>
+    </div>
+  </section>
+
+  <!-- Steps 5–6 -->
+  <section id="s5">
+    <h2>Steps 5–6 · Chat about a ticket <span class="endpoint">POST /chat · /chat/stream</span></h2>
+    <p class="what">Step 5: say <b>Hi, my order 4417 is 50 minutes late</b>, then ask <b>What's my order number?</b> Switch off <i>Remember</i> and ask again.
+      Step 6: switch on <i>Stream</i> and compare the grey lines.</p>
+    <div class="row">
+      <label class="toggle" title="On: the page sends the earlier messages with each question. Off: every question stands alone.">
+        <input type="checkbox" id="remember" checked> Remember conversation</label>
+      <label class="toggle" title="On: /chat/stream, words appear as they arrive. Off: /chat, the whole answer at once.">
+        <input type="checkbox" id="stream"> Stream the answer</label>
+      <span class="spacer"></span>
+      <button id="reset">New chat</button>
+    </div>
+    <div class="chat" id="log"></div>
+    <div class="row">
+      <input type="text" id="s5q" placeholder="Type and press Enter" value="Hi, my order 4417 is 50 minutes late">
+      <button class="go" id="s5go">Send</button>
+    </div>
+  </section>
+
+  <!-- Step 7 -->
+  <section id="s7">
+    <h2>Step 7 · The same FAQ ticket, again and again <span class="endpoint">POST /faq</span></h2>
+    <p class="what">The <code>faq</code> client has a cache in front of <code>CallLogger</code>. Ask the same thing twice: the second answer never reaches the model.</p>
+    <input type="text" id="s7q" value="What are your delivery hours?">
+    <div class="row"><button class="go" id="s7go">Ask the FAQ</button></div>
+    <div class="out" id="s7answer"></div>
+    <ol class="hits" id="s7hits"></ol>
+  </section>
+</main>
+
+<script>
+  // ── small helpers ──────────────────────────────────────────────────────────
+  const $ = id => document.getElementById(id);
+
+  async function post(url, body) {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json();
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  function meta(a, ms) {
+    return `${a.model} · ${a.inputTokens} in + ${a.outputTokens} out · ${ms} ms`;
+  }
+
+  function showAnswer(box, text, metaLine) {
+    box.className = 'out';
+    box.textContent = text;
+    const m = document.createElement('span');
+    m.className = 'meta';
+    m.textContent = metaLine;
+    box.append(m);
+  }
+
+  function showError(box, message) {
+    box.className = 'out err';
+    box.textContent = message;
+  }
+
+  let knownCalls = null;   // the last count we saw; null until the first answer
+
+  function setCalls(count) {
+    knownCalls = count;
+    $('calls').textContent = `model calls: ${count}`;
+  }
+
+  // Runs one button click: disables the button while waiting, shows errors in the box.
+  async function run(button, box, work) {
+    button.disabled = true;
+    box.className = 'out';
+    box.textContent = 'thinking…';
+    try {
+      await work();
+    } catch (e) {
+      showError(box, 'Request failed: ' + e.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  // ── tabs and the "fill" buttons ────────────────────────────────────────────
+  $('tabs').addEventListener('click', e => {
+    const tab = e.target.closest('button');
+    if (!tab) return;
+    document.querySelectorAll('nav button, section').forEach(el => el.classList.remove('on'));
+    tab.classList.add('on');
+    $(tab.dataset.tab).classList.add('on');
+  });
+  document.querySelectorAll('[data-fill]').forEach(b =>
+    b.addEventListener('click', () => { $(b.dataset.fill).value = b.dataset.text; }));
+
+  // ── Step 2 · who is behind the interface (also fills the header chip) ──────
+  async function whoIsIt() {
+    const info = await (await fetch('/info')).json();
+    $('who').textContent = `${info.providerName} · ${info.defaultModelId}`;
+    return info;
+  }
+  whoIsIt().catch(() => { $('who').textContent = 'API not reachable'; });
+
+  $('s2go').addEventListener('click', () => run($('s2go'), $('s2out'), async () => {
+    const info = await whoIsIt();
+    $('s2out').textContent = JSON.stringify(info, null, 2);
+  }));
+
+  // ── Step 1 · /ask ──────────────────────────────────────────────────────────
+  $('s1go').addEventListener('click', () => run($('s1go'), $('s1out'), async () => {
+    const started = performance.now();
+    const r = await post('/ask', { question: $('s1q').value });
+    if (!r.ok) return showError($('s1out'), r.data.error);
+    showAnswer($('s1out'), r.data.answer, meta(r.data, Math.round(performance.now() - started)));
+    setCalls(r.data.modelCallsSoFar);
+  }));
+
+  // ── Step 3 · /support ──────────────────────────────────────────────────────
+  $('s3go').addEventListener('click', () => run($('s3go'), $('s3out'), async () => {
+    const started = performance.now();
+    const r = await post('/support', { question: $('s3q').value });
+    if (!r.ok) return showError($('s3out'), r.data.error);
+    showAnswer($('s3out'), r.data.answer, meta(r.data, Math.round(performance.now() - started)));
+    setCalls(r.data.modelCallsSoFar);
+  }));
+
+  // ── Step 4 · /triage/one-line vs /triage ───────────────────────────────────
+  function showTriage(box, title, r, ms) {
+    box.className = 'out card';
+    box.innerHTML = '';
+    const h = document.createElement('h3');
+    h.textContent = `${title} · ${ms} ms`;
+    box.append(h);
+
+    if (!r.ok) {
+      box.classList.add('err');
+      box.append(document.createTextNode(r.data.error));
+      addRaw(box, r.data.raw);
+      return;
+    }
+
+    const t = r.data.triage;
+    const dl = document.createElement('dl');
+    for (const [label, value] of [['category', t.category], ['severity', t.severity], ['needs human', String(t.needsHuman)], ['summary', t.summary]]) {
+      const dt = document.createElement('dt'); dt.textContent = label;
+      const dd = document.createElement('dd'); dd.textContent = value ?? '(null)';
+      dl.append(dt, dd);
+    }
+    box.append(dl);
+
+    const d = document.createElement('div');
+    d.className = 'decision';
+    d.textContent = '→ ' + r.data.decision;
+    box.append(d);
+    addRaw(box, r.data.raw);
+  }
+
+  function addRaw(box, raw) {
+    if (!raw) return;
+    const p = document.createElement('div');
+    p.className = 'raw';
+    p.textContent = raw;
+    box.append(p);
+  }
+
+  function triageButton(button, box, url, title) {
+    button.addEventListener('click', () => run(button, box, async () => {
+      const started = performance.now();
+      const r = await post(url, { ticket: $('s4q').value });
+      showTriage(box, title, r, Math.round(performance.now() - started));
+      if (r.ok) setCalls(r.data.modelCallsSoFar);
+    }));
+  }
+  triageButton($('s4a'), $('s4aout'), '/triage/one-line', '4A · one line');
+  triageButton($('s4b'), $('s4bout'), '/triage', '4B · strict');
+
+  // ── Steps 5–6 · /chat and /chat/stream ─────────────────────────────────────
+  let history = [];   // the conversation so far: the PAGE's memory, not the model's
+
+  function bubble(cls, text) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + cls;
+    div.textContent = text;
+    $('log').append(div);
+    $('log').scrollTop = $('log').scrollHeight;
+    return div;
+  }
+
+  function addMeta(div, text) {
+    const m = document.createElement('span');
+    m.className = 'meta';
+    m.textContent = text;
+    div.append(m);
+  }
+
+  function earlier(count) {
+    if (count === 1) return 'sent 1 earlier message';
+    return `sent ${count} earlier messages`;
+  }
+
+  async function askWhole(body, started) {
+    const pending = bubble('bot', 'thinking…');
+    const r = await post('/chat', body);
+    if (!r.ok) throw new Error(r.data.error);
+    pending.textContent = r.data.answer;
+    addMeta(pending, `${meta(r.data, Math.round(performance.now() - started))} · ${earlier(body.history.length)}`);
+    setCalls(r.data.modelCallsSoFar);
+    return r.data.answer;
+  }
+
+  async function askStreamed(body, started) {
+    const res = await fetch('/chat/stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error((await res.json()).error);
+    const div = bubble('bot', '');
+    const reader = res.body.getReader(), decoder = new TextDecoder();
+    let answer = '', firstWords = null;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (firstWords === null) firstWords = Math.round(performance.now() - started);
+      answer += decoder.decode(value, { stream: true });
+      div.textContent = answer;
+    }
+    addMeta(div, `streamed · first words after ${firstWords} ms · done after ${Math.round(performance.now() - started)} ms · ${earlier(body.history.length)}`);
+    return answer;
+  }
+
+  async function chat() {
+    const question = $('s5q').value.trim();
+    if (!question || $('s5go').disabled) return;
+    $('s5q').value = '';
+    bubble('me', question);
+    $('s5go').disabled = true;
+    let sent = [];
+    if ($('remember').checked) sent = history;
+    const body = { question, history: sent };
+    const started = performance.now();
+    try {
+      let answer;
+      if ($('stream').checked) answer = await askStreamed(body, started);
+      else answer = await askWhole(body, started);
+      history.push({ role: 'user', content: question }, { role: 'assistant', content: answer });
+      $('s5q').value = "What's my order number?";
+    } catch (e) {
+      bubble('bot', 'Request failed: ' + e.message);
+    } finally {
+      $('s5go').disabled = false;
+      $('s5q').focus();
+    }
+  }
+  $('s5go').addEventListener('click', chat);
+  $('s5q').addEventListener('keydown', e => { if (e.key === 'Enter') chat(); });
+  $('reset').addEventListener('click', () => {
+    history = [];
+    $('log').innerHTML = '';
+    $('s5q').value = 'Hi, my order 4417 is 50 minutes late';
+  });
+
+  // ── Step 7 · /faq through the cached client ────────────────────────────────
+  $('s7go').addEventListener('click', () => run($('s7go'), $('s7answer'), async () => {
+    const before = knownCalls;
+    const started = performance.now();
+    const r = await post('/faq', { question: $('s7q').value });
+    if (!r.ok) return showError($('s7answer'), r.data.error);
+    const ms = Math.round(performance.now() - started);
+    showAnswer($('s7answer'), r.data.answer, `${r.data.model} · ${r.data.inputTokens} in + ${r.data.outputTokens} out`);
+
+    const li = document.createElement('li');
+    li.textContent = `${ms} ms · model calls so far: ${r.data.modelCallsSoFar} `;
+    const tag = document.createElement('span');
+    if (before === null) {
+      tag.textContent = '← click again and compare';
+    } else if (r.data.modelCallsSoFar === before) {
+      tag.className = 'free';
+      tag.textContent = '← from the cache, no model call';
+    } else {
+      tag.textContent = '← a real model call';
+    }
+    li.append(tag);
+    $('s7hits').append(li);
+    setCalls(r.data.modelCallsSoFar);
+  }));
+</script>
+</body>
+</html>
