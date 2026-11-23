@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "GPT · all steps, present": {
+      "commandName": "Project",
+      "commandLineArgs": ""
+    },
+    "llama · all steps, present": {
+      "commandName": "Project",
+      "commandLineArgs": "",
+      "environmentVariables": {
+        "OPENAI_BASE_URL": "http://localhost:11434/v1",
+        "OPENAI_MODEL": "llama3.2"
+      }
+    },
+    "GPT · all steps, no pause": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause"
+    },
+    "llama · all steps, no pause": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause",
+      "environmentVariables": {
+        "OPENAI_BASE_URL": "http://localhost:11434/v1",
+        "OPENAI_MODEL": "llama3.2"
+      }
+    },
+    "GPT · step 1 vague prompt": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause --step 1 --show-raw"
+    },
+    "llama · step 1 vague prompt": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause --step 1 --show-raw",
+      "environmentVariables": {
+        "OPENAI_BASE_URL": "http://localhost:11434/v1",
+        "OPENAI_MODEL": "llama3.2"
+      }
+    },
+    "GPT · step 2 ask for JSON": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause --step 2 --show-raw"
+    },
+    "llama · step 2 ask for JSON": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause --step 2 --show-raw",
+      "environmentVariables": {
+        "OPENAI_BASE_URL": "http://localhost:11434/v1",
+        "OPENAI_MODEL": "llama3.2"
+      }
+    },
+    "GPT · step 3 JSON Schema": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause --step 3 --show-raw"
+    },
+    "llama · step 3 JSON Schema": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause --step 3 --show-raw",
+      "environmentVariables": {
+        "OPENAI_BASE_URL": "http://localhost:11434/v1",
+        "OPENAI_MODEL": "llama3.2"
+      }
+    },
+    "GPT · step 4 every ticket": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause --step 4"
+    },
+    "llama · step 4 every ticket": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause --step 4",
+      "environmentVariables": {
+        "OPENAI_BASE_URL": "http://localhost:11434/v1",
+        "OPENAI_MODEL": "llama3.2"
+      }
+    },
+    "GPT · step 5 predictability": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause --step 5"
+    },
+    "llama · step 5 predictability": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause --step 5",
+      "environmentVariables": {
+        "OPENAI_BASE_URL": "http://localhost:11434/v1",
+        "OPENAI_MODEL": "llama3.2"
+      }
+    },
+    "GPT · step 6 rulebook scoreboard": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause --step 6"
+    },
+    "llama · step 6 rulebook scoreboard": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause --step 6",
+      "environmentVariables": {
+        "OPENAI_BASE_URL": "http://localhost:11434/v1",
+        "OPENAI_MODEL": "llama3.2"
+      }
+    },
+    "GPT · step 7 prompt injection": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause --step 7"
+    },
+    "llama · step 7 prompt injection": {
+      "commandName": "Project",
+      "commandLineArgs": "--no-pause --step 7",
+      "environmentVariables": {
+        "OPENAI_BASE_URL": "http://localhost:11434/v1",
+        "OPENAI_MODEL": "llama3.2"
+      }
+    }
+  }
+}

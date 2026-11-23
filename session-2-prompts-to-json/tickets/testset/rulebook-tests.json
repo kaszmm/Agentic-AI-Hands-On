@@ -1,0 +1,22 @@
+[
+  { "label": "20 min late, no update",    "queue": "yellow", "priority": "p2", "why": "nothing unsafe, no money, not the account → yellow · \"20 minutes\" → p2",
+    "ticket": "My order is 20 minutes late and there's no update in the app." },
+  { "label": "forgot my garlic sauce",    "queue": "yellow", "priority": "p3", "why": "nothing unsafe, no money, not the account → yellow · no \"!\", no time → p3",
+    "ticket": "The restaurant forgot my garlic sauce." },
+  { "label": "wrong burger",              "queue": "yellow", "priority": "p3", "why": "nothing unsafe, no money, not the account → yellow · no \"!\", no time → p3",
+    "ticket": "I got a chicken burger, not the beef one I ordered." },
+  { "label": "charged twice, €4.50",      "queue": "blue",   "priority": "p3", "why": "\"charged\", \"€4.50\" → blue · no \"!\", no time → p3",
+    "ticket": "I was charged twice for one coffee, €4.50." },
+  { "label": "paid 2 hours ago, no food", "queue": "blue",   "priority": "p2", "why": "\"paid\" → blue · \"2 hours ago\" → p2",
+    "ticket": "I paid 2 hours ago, the food never arrived and the restaurant isn't answering." },
+  { "label": "drink missing, refund!",    "queue": "blue",   "priority": "p1", "why": "\"refund\" → blue · \"!\" → p1",
+    "ticket": "The drink was missing, please refund it!" },
+  { "label": "salad smelled off",         "queue": "red",    "priority": "p3", "why": "\"smelled off\" → red · no \"!\", no time → p3",
+    "ticket": "The salad smelled off, I don't think it was safe to eat." },
+  { "label": "sushi made me sick",        "queue": "red",    "priority": "p2", "why": "\"made me feel sick\" → red · \"yesterday\" → p2",
+    "ticket": "Yesterday's sushi made me feel sick." },
+  { "label": "orders on my account!",     "queue": "green",  "priority": "p1", "why": "\"my account\" → green · \"!\" → p1 (\"!\" beats \"right now\")",
+    "ticket": "Someone is placing orders on my account right now, I just got 3 notifications!" },
+  { "label": "change delivery address",   "queue": "green",  "priority": "p3", "why": "\"delivery address\" → green · no \"!\", no time → p3",
+    "ticket": "How do I change my delivery address for future orders?" }
+]
