@@ -6,9 +6,10 @@ using OpenAI;
 
 public static class AiProvider
 {
-    public static IChatClient Create(IConfiguration config)
+    // Step 8 (Session 4) passes the provider by name to get both clients at once; everything else uses the config.
+    public static IChatClient Create(IConfiguration config, string? provider = null)
     {
-        var provider = config["AI:Provider"];
+        provider ??= config["AI:Provider"];
 
         if (provider == "OpenAI")
         {

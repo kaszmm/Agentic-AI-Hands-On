@@ -17,6 +17,10 @@
     <Compile Include="..\shared\Env.cs" Link="Env.cs" />
     <!-- Step 4 reuses Session 2's record: the same file, not a copy -->
     <Compile Include="..\session-2-prompts-to-json\TicketTriage.cs" Link="TicketTriage.cs" />
+    <!-- Step 8 (Session 4) reuses Session 2's rulebook rule, safety rule and test tickets: linked, not copied -->
+    <Compile Include="..\session-2-prompts-to-json\Routing.cs" Link="Routing.cs" />
+    <Compile Include="..\session-2-prompts-to-json\SafetyRules.cs" Link="SafetyRules.cs" />
+    <None Include="..\session-2-prompts-to-json\tickets\**\*" LinkBase="tickets" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

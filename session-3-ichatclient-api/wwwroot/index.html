@@ -60,6 +60,13 @@
   ol.hits li { margin: 4px 0; }
   .free { color: var(--good); font-weight: 600; }
   .hint { font-size: .85rem; color: var(--muted); }
+  select { font: 600 .9rem var(--font); padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  .lane .out { margin-top: 0; }
+  .score { font-size: 1.6rem; font-weight: 700; }
+  table.cases { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .84rem; }
+  table.cases td { border-top: 1px solid var(--line); padding: 5px 4px; vertical-align: top; }
+  table.cases td.ms { font-family: var(--mono); color: var(--muted); text-align: right; white-space: nowrap; }
+  .pass { color: var(--good); font-weight: 700; } .fail { color: var(--bad); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -77,6 +84,7 @@
   <button data-tab="s4">4 · Triage a ticket</button>
   <button data-tab="s5">5–6 · Chat</button>
   <button data-tab="s7">7 · FAQ cache</button>
+  <button data-tab="s8">8 · Cloud vs local</button>
 </nav>
 
 <main>
@@ -158,6 +166,28 @@
     <div class="row"><button class="go" id="s7go">Ask the FAQ</button></div>
     <div class="out" id="s7answer"></div>
     <ol class="hits" id="s7hits"></ol>
+  </section>
+
+  <!-- Step 8 (Session 4) -->
+  <section id="s8">
+    <h2>Step 8 · Cloud vs local, same tests <span class="endpoint">POST /compare/{cloud|local}</span></h2>
+    <p class="what">Two <code>IChatClient</code>s, one per provider. Same prompts, same tickets, same strict schema. Watch accuracy, time, tokens, cost and where the ticket went.</p>
+    <div class="row">
+      <select id="s8suite">
+        <option value="rulebook">Rulebook: 10 tickets, exact made-up rules (Session 2 step 6)</option>
+        <option value="fraud">Fraud &amp; money control: 4 risky tickets (Session 2 steps 4 + 7)</option>
+      </select>
+      <select id="s8model" title="Local model (must be pulled in Ollama)">
+        <option>llama3.2</option>
+        <option>qwen2.5:1.5b</option>
+      </select>
+      <button class="go" id="s8go">Run both</button>
+    </div>
+    <p class="hint">The first local run includes loading the model into RAM. Run it twice and compare.</p>
+    <div class="two">
+      <div class="lane"><h3>☁ Cloud · OpenAI</h3><div class="out" id="s8cloud"></div></div>
+      <div class="lane"><h3>💻 Local · Ollama</h3><div class="out" id="s8local"></div></div>
+    </div>
   </section>
 </main>
 
@@ -408,6 +438,62 @@
     $('s7hits').append(li);
     setCalls(r.data.modelCallsSoFar);
   }));
+
+  // ── Step 8 · cloud vs local: both lanes run at the same time, each fills its own column ──
+  function money(usd, cases) {
+    if (usd === null) return 'price not set (appsettings.json)';
+    const per10k = cases ? usd / cases * 10000 : 0;
+    return `$${usd.toFixed(5)} · ≈ $${per10k.toFixed(2)} per 10,000 tickets`;
+  }
+
+  function showLane(box, r) {
+    const withCode = r.suite === 'fraud' ? 'with the C# safety rule' : 'with the C# priority rule';
+    box.className = 'out';
+    box.innerHTML = '';
+    const head = document.createElement('div');
+    head.innerHTML = `<span class="score">${r.passed}/${r.cases.length}</span> AI alone · <b>${r.passedWithCode}/${r.cases.length}</b> ${withCode}`;
+    const dl = document.createElement('dl');
+    dl.className = 'card';
+    const facts = [['model', r.model], ['total time', `${(r.totalMs / 1000).toFixed(1)} s`],
+                   ['tokens', `${r.inputTokens} in + ${r.outputTokens} out`], ['cost', money(r.costUsd, r.cases.length)],
+                   ['your data', r.dataWent]];
+    dl.style.cssText = 'display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:10px 0 0;font-size:.9rem';
+    for (const [k, v] of facts) {
+      const dt = document.createElement('dt'); dt.textContent = k; dt.style.color = 'var(--muted)';
+      const dd = document.createElement('dd'); dd.textContent = v; dd.style.cssText = 'margin:0;font-weight:600';
+      dl.append(dt, dd);
+    }
+    const table = document.createElement('table');
+    table.className = 'cases';
+    for (const c of r.cases) {
+      const tr = table.insertRow();
+      tr.insertCell().innerHTML = `<span class="${c.pass ? 'pass' : 'fail'}">${c.pass ? '✓' : '✗'}</span>`;
+      const what = tr.insertCell();
+      what.textContent = `${c.label}: ${c.got}`;
+      if (!c.pass) what.title = `expected: ${c.expected}`;
+      if (c.note) { const n = document.createElement('div'); n.className = 'hint'; n.textContent = `C# rule: ${c.note}`; what.append(n); }
+      tr.insertCell().textContent = c.passWithCode ? '✓ code' : '✗ code';
+      const ms = tr.insertCell(); ms.className = 'ms'; ms.textContent = `${c.ms} ms`;
+    }
+    box.append(head, dl, table);
+  }
+
+  $('s8go').addEventListener('click', async () => {
+    const button = $('s8go');
+    const body = { suite: $('s8suite').value, model: $('s8model').value };
+    button.disabled = true;
+    const lane = async name => {
+      const box = $('s8' + name);
+      box.className = 'out';
+      box.textContent = 'running the tests…';
+      try {
+        const r = await post('/compare/' + name, body);
+        if (r.ok) showLane(box, r.data); else showError(box, r.data.error ?? `HTTP ${r.status}`);
+      } catch (e) { showError(box, 'Request failed: ' + e.message); }
+    };
+    await Promise.all([lane('cloud'), lane('local')]);
+    button.disabled = false;
+  });
 </script>
 </body>
 </html>

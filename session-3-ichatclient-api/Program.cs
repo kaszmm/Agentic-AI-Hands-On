@@ -22,6 +22,13 @@ builder.Services.AddKeyedChatClient("faq", AiProvider.Create(builder.Configurati
     .UseDistributedCache()                           // same question again → answer from memory, no call
     .Use(inner => new CallLogger(inner));
 
+// ── Step 8 (Session 4) · BOTH providers at once, for the cloud-vs-local comparison ──
+// A factory, so a missing OpenAI key only fails the cloud lane, not the whole app.
+builder.Services.AddKeyedChatClient("cloud", sp => AiProvider.Create(builder.Configuration, "OpenAI"))
+    .Use(inner => new CallLogger(inner));
+builder.Services.AddKeyedChatClient("local", sp => AiProvider.Create(builder.Configuration, "Ollama"))
+    .Use(inner => new CallLogger(inner));
+
 var app = builder.Build();
 app.UseDemoPlumbing();
 
@@ -95,6 +102,9 @@ app.MapPost("/faq", async (QuestionRequest body, [FromKeyedServices("faq")] ICha
     var response = await faq.GetResponseAsync(messages, Prompts.SupportOptions());
     return AnswerResponse.From(response);
 });
+
+// ── Step 8 (Session 4) · cloud vs local: the same tests through both clients (Compare.cs) ──
+app.MapCompare();
 
 app.Run();
 

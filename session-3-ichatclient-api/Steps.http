@@ -70,3 +70,21 @@ POST {{host}}/faq
 Content-Type: application/json
 
 { "question": "What are your delivery hours?" }
+
+### Step 8 (Session 4) · Cloud lane: Session 2's rulebook test set on OpenAI
+POST {{host}}/compare/cloud
+Content-Type: application/json
+
+{ "suite": "rulebook" }
+
+### Step 8 (Session 4) · Local lane: the same tests on Ollama (try "qwen2.5:1.5b" too)
+POST {{host}}/compare/local
+Content-Type: application/json
+
+{ "suite": "rulebook", "model": "llama3.2" }
+
+### Step 8 (Session 4) · Fraud & money control, local lane
+POST {{host}}/compare/local
+Content-Type: application/json
+
+{ "suite": "fraud", "model": "llama3.2" }

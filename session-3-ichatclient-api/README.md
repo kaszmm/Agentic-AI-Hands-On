@@ -50,6 +50,11 @@ Key: `OPENAI_API_KEY` in the `.env` file at the repo root (copy `.env.example`; 
 | 5 | `POST /chat` | the model is stateless: the client sends the history every time |
 | 6 | `POST /chat/stream` | `GetStreamingResponseAsync`: first words arrive long before the whole answer |
 | 7 | `POST /faq` | a keyed client with `UseDistributedCache()`; `CallLogger` proves the cache hit made no call |
+| 8 *(Session 4)* | `POST /compare/{cloud\|local}` | ★ `Compare.cs`: two keyed clients (OpenAI + Ollama) run Session 2's rulebook and fraud tickets; tab 8 shows them side by side with score, time, tokens, cost and where the data went |
+
+**Step 8 results (2026-11-26, 16 GB laptop, no GPU).** Rulebook, AI alone / + C# priority: gpt-5.4-mini 9/10 / 10/10 · llama3.2 5/10 / 8/10 · qwen2.5:1.5b 2/10 / 5/10.
+Fraud control, AI alone / + `SafetyRules`: GPT 4/4 / 4/4 · llama3.2 3/4 / 4/4 · qwen2.5:1.5b 3/4 / 4/4 (both local models auto-refund the injection).
+The first local call is ~19 s (llama3.2 loading); after that ~2.3 s (llama3.2), ~1.2 s (qwen), ~0.8 s (GPT). Set `UsdPerMillionInput`/`Output` in `appsettings.json` to see cost.
 
 Every reply shows `model`, `inputTokens`, `outputTokens` and `modelCallsSoFar`. The Run window prints one
 `→ model call #n · messages sent · tokens · ms` line per real call, from `CallLogger`.
