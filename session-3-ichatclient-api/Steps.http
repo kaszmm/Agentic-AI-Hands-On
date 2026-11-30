@@ -88,3 +88,33 @@ POST {{host}}/compare/local
 Content-Type: application/json
 
 { "suite": "fraud", "model": "llama3.2" }
+
+### Step 9A (Session 5) · An embedding: text in, 768 numbers out
+POST {{host}}/embed
+Content-Type: application/json
+
+{ "text": "My pizza arrived cold" }
+
+### Step 9B · Same meaning, no shared words → high score
+POST {{host}}/similarity
+Content-Type: application/json
+
+{ "a": "My pizza arrived cold", "b": "The food was freezing when it got here" }
+
+### Step 9B · Shares the word "cold", different meaning → lower score
+POST {{host}}/similarity
+Content-Type: application/json
+
+{ "a": "My pizza arrived cold", "b": "Cold brew coffee recipe" }
+
+### Step 9C · Search the help centre: the first call stores the 10 articles, then vector vs keyword results
+POST {{host}}/search
+Content-Type: application/json
+
+{ "query": "When do you open?" }
+
+### Step 9C · Not in the help centre: vector search STILL returns 3 articles (watch the scores)
+POST {{host}}/search
+Content-Type: application/json
+
+{ "query": "Can I pay with bitcoin?" }

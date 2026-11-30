@@ -29,6 +29,9 @@ builder.Services.AddKeyedChatClient("cloud", sp => AiProvider.Create(builder.Con
 builder.Services.AddKeyedChatClient("local", sp => AiProvider.Create(builder.Configuration, "Ollama"))
     .Use(inner => new CallLogger(inner));
 
+// ── Step 9 (Session 5) · an embedding model + a vector store for the help centre (VectorSearch.cs) ──
+builder.AddHelpCentreSearch();
+
 var app = builder.Build();
 app.UseDemoPlumbing();
 
@@ -105,6 +108,9 @@ app.MapPost("/faq", async (QuestionRequest body, [FromKeyedServices("faq")] ICha
 
 // ── Step 8 (Session 4) · cloud vs local: the same tests through both clients (Compare.cs) ──
 app.MapCompare();
+
+// ── Step 9 (Session 5) · embeddings and vector search over the help centre (VectorSearch.cs) ──
+app.MapVectorSearch();
 
 app.Run();
 

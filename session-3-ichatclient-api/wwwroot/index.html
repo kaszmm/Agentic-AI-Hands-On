@@ -85,6 +85,7 @@
   <button data-tab="s5">5–6 · Chat</button>
   <button data-tab="s7">7 · FAQ cache</button>
   <button data-tab="s8">8 · Cloud vs local</button>
+  <button data-tab="s9">9 · Help-centre search</button>
 </nav>
 
 <main>
@@ -187,6 +188,47 @@
     <div class="two">
       <div class="lane"><h3>☁ Cloud · OpenAI</h3><div class="out" id="s8cloud"></div></div>
       <div class="lane"><h3>💻 Local · Ollama</h3><div class="out" id="s8local"></div></div>
+    </div>
+  </section>
+  <!-- Step 9 (Session 5) -->
+  <section id="s9">
+    <h2>Step 9A · Text becomes numbers <span class="endpoint">POST /embed</span></h2>
+    <p class="what">An embedding model turns any text into a fixed-length list of numbers. Similar meaning → similar numbers.</p>
+    <input type="text" id="s9text" value="My pizza arrived cold">
+    <div class="row"><button class="go" id="s9embed">Embed it</button></div>
+    <div class="out" id="s9vec"></div>
+
+    <h2 style="margin-top:22px">Step 9B · How close are two sentences? <span class="endpoint">POST /similarity</span></h2>
+    <p class="what">1.0 = same meaning. Watch the score next to the words the two sentences share.</p>
+    <div class="two">
+      <input type="text" id="s9a" value="My pizza arrived cold">
+      <input type="text" id="s9b" value="The food was freezing when it got here">
+    </div>
+    <div class="row">
+      <button class="go" id="s9sim">Compare</button>
+      <button data-fill="s9b" data-text="The food was freezing when it got here">same meaning, no shared words</button>
+      <button data-fill="s9b" data-text="Cold brew coffee recipe">shares "cold", different meaning</button>
+      <button data-fill="s9b" data-text="How do I change my email address?">unrelated</button>
+      <button data-fill="s9b" data-text="Mi pizza llegó fría">Spanish</button>
+    </div>
+    <ol class="hits" id="s9sims"></ol>
+
+    <h2 style="margin-top:22px">Step 9C · Search the help centre <span class="endpoint">POST /search</span></h2>
+    <p class="what">10 help-centre articles, stored once as vectors. Vector search finds meaning; keyword search finds words.</p>
+    <input type="text" id="s9q" value="my burger never showed up">
+    <div class="row">
+      <button class="go" id="s9search">Search</button>
+      <button data-fill="s9q" data-text="my burger never showed up">burger</button>
+      <button data-fill="s9q" data-text="When do you open?">opening</button>
+      <button data-fill="s9q" data-text="someone ordered food from my account at 3am">3am</button>
+      <button data-fill="s9q" data-text="my kid broke out in hives after the satay">hives</button>
+      <button data-fill="s9q" data-text="PAY-402">error code</button>
+      <button data-fill="s9q" data-text="Can I pay with bitcoin?">not in the help centre</button>
+    </div>
+    <p class="hint" id="s9store"></p>
+    <div class="two">
+      <div class="lane"><h3>🧭 Vector search · meaning</h3><div class="out" id="s9vector"></div></div>
+      <div class="lane"><h3>🔤 Keyword search · same words</h3><div class="out" id="s9keyword"></div></div>
     </div>
   </section>
 </main>
@@ -494,6 +536,58 @@
     await Promise.all([lane('cloud'), lane('local')]);
     button.disabled = false;
   });
+  // ── Step 9 · embeddings and vector search ────────────────────────────────────
+  $('s9embed').addEventListener('click', () => run($('s9embed'), $('s9vec'), async () => {
+    const r = await post('/embed', { text: $('s9text').value });
+    if (!r.ok) return showError($('s9vec'), r.data.error ?? `HTTP ${r.status}`);
+    showAnswer($('s9vec'), `[${r.data.first8.join(', ')}, … ${r.data.dimensions - 8} more]`,
+      `${r.data.model} · ${r.data.dimensions} numbers · ${r.data.ms} ms`);
+  }));
+
+  $('s9sim').addEventListener('click', async () => {
+    const button = $('s9sim');
+    button.disabled = true;
+    try {
+      const r = await post('/similarity', { a: $('s9a').value, b: $('s9b').value });
+      const li = document.createElement('li');
+      if (!r.ok) { li.textContent = r.data.error ?? `HTTP ${r.status}`; li.className = 'fail'; }
+      else {
+        const shared = r.data.sharedWords.length ? `shared words: ${r.data.sharedWords.join(', ')}` : 'no shared words';
+        const score = document.createElement('b'); score.textContent = r.data.score.toFixed(3);
+        const note = document.createElement('span'); note.className = 'hint'; note.textContent = ` (${shared})`;
+        li.append(score, ` · “${r.data.b}”`, note);
+      }
+      $('s9sims').prepend(li);
+    } finally { button.disabled = false; }
+  });
+
+  function hitTable(box, rows, cell) {
+    box.className = 'out';
+    box.innerHTML = '';
+    if (!rows.length) { box.textContent = 'nothing found'; return; }
+    const table = document.createElement('table');
+    table.className = 'cases';
+    rows.forEach((h, i) => {
+      const tr = table.insertRow();
+      tr.insertCell().textContent = `${i + 1}.`;
+      const what = tr.insertCell();
+      what.textContent = h.title;
+      if (h.text) { const t = document.createElement('div'); t.className = 'hint'; t.textContent = h.text; what.append(t); }
+      const right = tr.insertCell(); right.className = 'ms'; right.textContent = cell(h);
+    });
+    box.append(table);
+  }
+
+  $('s9search').addEventListener('click', () => run($('s9search'), $('s9vector'), async () => {
+    const r = await post('/search', { query: $('s9q').value });
+    if (!r.ok) return showError($('s9vector'), r.data.error ?? `HTTP ${r.status}`);
+    const d = r.data;
+    $('s9store').textContent = `${d.store} store · ${d.embeddingModel} · ` +
+      (d.storedNow ? `stored the 10 articles just now (${d.storeMs} ms) · ` : '') + `search ${d.searchMs} ms`;
+    hitTable($('s9vector'), d.vector, h => h.score.toFixed(3));
+    hitTable($('s9keyword'), d.keyword, h => h.matchedWords.join(', '));
+  }));
+
 </script>
 </body>
 </html>
