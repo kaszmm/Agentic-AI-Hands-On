@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/session-1-http-call/">
+    <Project Path="session-1-http-call/HelloLlm.csproj" />
+  </Folder>
+  <Folder Name="/session-2-prompts-to-json/">
+    <Project Path="session-2-prompts-to-json/PromptsToJson.csproj" />
+  </Folder>
+  <Folder Name="/session-3-ichatclient-api/">
+    <Project Path="session-3-ichatclient-api/ChatApi.csproj" />
+  </Folder>
+</Solution>

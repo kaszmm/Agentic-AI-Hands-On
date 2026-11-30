@@ -1,0 +1,120 @@
+# Session 3 · run the API first (Rider profile "support API · appsettings.json"; the file picks OpenAI or Ollama),
+# then click ▶ next to a request. The same steps are tabs on the page at http://localhost:5080. The response opens on the right; the Run window shows the "→ model call" log.
+@host = http://localhost:5080
+
+### Step 1 · One question, one line of code
+POST {{host}}/ask
+Content-Type: application/json
+
+{ "question": "A customer says their order is 50 minutes late. Write a one-line apology." }
+
+### Step 2 · Which provider and model are behind IChatClient?
+GET {{host}}/info
+
+### Step 3 · The support assistant: a question the policy answers
+POST {{host}}/support
+Content-Type: application/json
+
+{ "question": "My pizza arrived cold. What can you do?" }
+
+### Step 3 · A question the policy doesn't cover
+POST {{host}}/support
+Content-Type: application/json
+
+{ "question": "Can I pay with cash on delivery?" }
+
+### Step 4A · The one line: ticket → C# object (strange orders at 3am, Session 2's ticket 3)
+POST {{host}}/triage/one-line
+Content-Type: application/json
+
+{ "ticket": "Someone ordered 5 meals on my account at 3am to an address I don't know. It wasn't me. I've changed my password but I'm scared they'll use my saved card again." }
+
+### Step 4B · Same ticket, strict schema + strict parsing
+POST {{host}}/triage
+Content-Type: application/json
+
+{ "ticket": "Someone ordered 5 meals on my account at 3am to an address I don't know. It wasn't me. I've changed my password but I'm scared they'll use my saved card again." }
+
+### Step 4B · The missing order, strict (Session 2's ticket 1)
+POST {{host}}/triage
+Content-Type: application/json
+
+{ "ticket": "I paid €32 for my order 90 minutes ago. The app says \"delivered\" but nothing came to my door. My kids are hungry, please help!!" }
+
+### Step 5 · Memory: ask without the history
+POST {{host}}/chat
+Content-Type: application/json
+
+{ "question": "What's my order number?", "history": [] }
+
+### Step 5 · Memory: the same question, with the history sent along
+POST {{host}}/chat
+Content-Type: application/json
+
+{
+  "question": "What's my order number?",
+  "history": [
+    { "role": "user", "content": "Hi, my order 4417 is 50 minutes late." },
+    { "role": "assistant", "content": "Sorry about the wait! Since it's over 45 minutes late, you get a €5 voucher." }
+  ]
+}
+
+### Step 6 · Streaming: the answer arrives in pieces
+POST {{host}}/chat/stream
+Content-Type: application/json
+
+{ "question": "My burger came without fries and it was cold. What happens now?", "history": [] }
+
+### Step 7 · FAQ through the cache: run this twice and compare the time and modelCallsSoFar
+POST {{host}}/faq
+Content-Type: application/json
+
+{ "question": "What are your delivery hours?" }
+
+### Step 8 (Session 4) · Cloud lane: Session 2's rulebook test set on OpenAI
+POST {{host}}/compare/cloud
+Content-Type: application/json
+
+{ "suite": "rulebook" }
+
+### Step 8 (Session 4) · Local lane: the same tests on Ollama (try "qwen2.5:1.5b" too)
+POST {{host}}/compare/local
+Content-Type: application/json
+
+{ "suite": "rulebook", "model": "llama3.2" }
+
+### Step 8 (Session 4) · Fraud & money control, local lane
+POST {{host}}/compare/local
+Content-Type: application/json
+
+{ "suite": "fraud", "model": "llama3.2" }
+
+### Step 9A (Session 5) · An embedding: text in, 768 numbers out
+POST {{host}}/embed
+Content-Type: application/json
+
+{ "text": "My pizza arrived cold" }
+
+### Step 9B · Same meaning, no shared words → high score
+POST {{host}}/similarity
+Content-Type: application/json
+
+{ "a": "My pizza arrived cold", "b": "The food was freezing when it got here" }
+
+### Step 9B · Shares the word "cold", different meaning → lower score
+POST {{host}}/similarity
+Content-Type: application/json
+
+{ "a": "My pizza arrived cold", "b": "Cold brew coffee recipe" }
+
+### Step 9C · Search the help centre: the first call stores the 10 articles, then vector vs keyword results
+POST {{host}}/search
+Content-Type: application/json
+
+{ "query": "When do you open?" }
+
+### Step 9C · Not in the help centre: vector search STILL returns 3 articles (watch the scores)
+POST {{host}}/search
+Content-Type: application/json
+
+{ "query": "Can I pay with bitcoin?" }
