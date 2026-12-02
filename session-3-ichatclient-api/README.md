@@ -28,14 +28,17 @@ Key: `OPENAI_API_KEY` in the `.env` file at the repo root (copy `.env.example`; 
 
 | File | What's in it |
 |---|---|
-| ★ `Program.cs` | the story: DI registration, then one endpoint per step |
-| ★ `AiProvider.cs` | step 2: the only provider-specific code (OpenAI or Ollama) |
-| ★ `Prompts.cs` | steps 3–5: the support assistant and its policy, Session 2's triage prompt |
-| ★ `TicketTriage.cs` | step 4: **linked** from Session 2, the same file, not a copy |
-| ★ `Strict.cs` | step 4B: the two settings `GetResponseAsync<T>()` leaves off |
-| ★ `CallLogger.cs` | step 7: middleware you write yourself (logs every real model call) |
-| ★ `HelpCentre.cs` | step 9 (Session 5): the `HelpArticle` record (VectorData attributes) and the 10 help-centre articles |
-| ★ `VectorSearch.cs` | step 9: embedding generator + vector store registration, `/embed`, `/similarity`, `/search` |
+| ★ `Program.cs` | the table of contents: DI registration, then one `app.MapXxx()` line per step |
+| ★ `Steps/01-Ask/` | step 1: `/ask`, one question, one line |
+| ★ `Steps/02-OneInterface/` | step 2: `AiProvider.cs`, the only provider-specific code (OpenAI or Ollama), and `/info` |
+| ★ `Steps/03-SupportAssistant/` | step 3: `/support`, and `Prompts.cs` (the support assistant and its policy, Session 2's triage prompt; used by steps 3–8) |
+| ★ `Steps/04-Triage/` | step 4: `/triage/one-line` and `/triage`, `Strict.cs` (the two settings `GetResponseAsync<T>()` leaves off). `TicketTriage.cs` is **linked** from Session 2 |
+| ★ `Steps/05-Memory/` | step 5: `/chat`, the client sends the history every time |
+| ★ `Steps/06-Streaming/` | step 6: `/chat/stream` |
+| ★ `Steps/07-Middleware/` | step 7: `CallLogger.cs` (middleware you write yourself) and `/faq` through the cached client |
+| ★ `Steps/08-CloudVsLocal/` | step 8 (Session 4): `Compare.cs`, cloud vs local side by side |
+| ★ `Steps/09-VectorSearch/` | step 9 (Session 5): `HelpCentre.cs` (the 10 articles) and `VectorSearch.cs` (`/embed`, `/similarity`, `/search`) |
+| ★ `Steps/10-Rag/` | step 10 (Session 6): `Rag.cs`, `POST /rag`, retrieve → filter (cut-off) → augment → generate |
 | `Steps.http` | the requests for every step |
 | `wwwroot/index.html` | the support-desk page: one tab per step (plain HTML + JS, no framework) |
 | `Helpers/` | plumbing: request/response records, enums as words in JSON, friendly errors |
@@ -54,6 +57,7 @@ Key: `OPENAI_API_KEY` in the `.env` file at the repo root (copy `.env.example`; 
 | 7 | `POST /faq` | a keyed client with `UseDistributedCache()`; `CallLogger` proves the cache hit made no call |
 | 8 *(Session 4)* | `POST /compare/{cloud\|local}` | ★ `Compare.cs`: two keyed clients (OpenAI + Ollama) run Session 2's rulebook and fraud tickets; tab 8 shows them side by side with score, time, tokens, cost and where the data went |
 | 9 *(Session 5)* | `POST /embed` · `/similarity` · `/search` | ★ `HelpCentre.cs` + `VectorSearch.cs`: an `IEmbeddingGenerator` (nomic-embed-text on Ollama, or OpenAI) and a `VectorStore` (in-memory or Postgres + pgvector, set by `VectorStore:Provider`). 9A shows a sentence as 768 numbers, 9B scores two sentences, 9C stores 10 help-centre articles once and searches them, next to a keyword search |
+| 10 *(Session 6)* | `POST /rag` | ★ `Rag.cs`: RAG on step 9's store. Retrieves the top 3 articles, drops those under `Rag:MinScore` (0.5; none left = "couldn't find this", no model call), pastes the rest into the prompt with rules (only these articles, cite [n], say "I don't know"), and answers with the `local` or `cloud` client. Tab 10 shows the model alone vs RAG side by side, the sources with scores and the exact prompt |
 
 **Step 8 results (2026-11-26, 16 GB laptop, no GPU).** Rulebook, AI alone / + C# priority: gpt-5.4-mini 9/10 / 10/10 · llama3.2 5/10 / 8/10 · qwen2.5:1.5b 2/10 / 5/10.
 Fraud control, AI alone / + `SafetyRules`: GPT 4/4 / 4/4 · llama3.2 3/4 / 4/4 · qwen2.5:1.5b 3/4 / 4/4 (both local models auto-refund the injection).
@@ -64,11 +68,16 @@ Search, 7 questions: vector search had the right article in the top 3 for 7/7, f
 "Can I pay with bitcoin?" still returns 3 articles (top 0.464): vector search never says "no match". nomic's `search_query:`/`search_document:` prefixes (`AI:Embeddings:QueryPrefix`/`DocumentPrefix`) made it worse here, so they're off.
 Storing 10 articles ~0.5 s (one embedding call); each search 40–90 ms; first call after a pause ~4.7 s.
 
+**Step 10 results (2026-12-02, same laptop, local lane: llama3.2 + nomic-embed-text, in-memory, temperature 0).** 6 questions. Alone, llama3.2 never said "I don't know": it invented a phone number, PayPal/Apple Pay, a "30 minutes" refund rule and a full-refund promise for a double charge. With RAG: 4/6 correct and grounded, 0 invented; bitcoin stopped by the cut-off (top 0.464, no model call).
+What still goes wrong: "my burger never showed up" retrieves Cold food (0.544) and drops Missing item (0.498), so it answers "I don't know" (at 0.45 it answers "we refund that item [2]"); "cold AND an hour late" finds both articles but mixes up which gives the €5 voucher; "charged twice" is right but without the [9] citation.
+Input tokens: 56 alone vs ~250 with 3 articles. Retrieve 40–50 ms; answer 2–9 s on CPU.
+
 **pgvector:** `docker run -d --name pgvector -p 5432:5432 -e POSTGRES_PASSWORD=postgres pgvector/pgvector:pg17`, then set `"VectorStore": { "Provider": "Postgres" }`. Verified 2026-11-30 (pgvector 0.8.7): the same top 3 and scores as in-memory for all 8 questions; the connector creates `help_articles` (Id, Title, Text, Embedding vector(768)); the rows survive a restart and re-running upserts by key (still 10 rows).
 The connection string in `appsettings.json` is for that local container only. Needs `ollama pull nomic-embed-text` once.
 
 Every reply shows `model`, `inputTokens`, `outputTokens` and `modelCallsSoFar`. The Run window prints one
 `→ model call #n · messages sent · tokens · ms` line per real call, from `CallLogger`.
+
 
 ## Results (2026-11-23)
 

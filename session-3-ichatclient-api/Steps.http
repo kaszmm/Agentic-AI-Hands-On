@@ -118,3 +118,28 @@ POST {{host}}/search
 Content-Type: application/json
 
 { "query": "Can I pay with bitcoin?" }
+
+### Step 10 (Session 6) · The model alone: no articles, it answers from memory (watch it invent)
+POST {{host}}/rag
+Content-Type: application/json
+
+{ "question": "How long until I get my money back?", "mode": "alone", "lane": "local", "model": "llama3.2" }
+
+### Step 10 · RAG: retrieve 3 articles → keep those above the cut-off → paste them in → answer with [n] citations
+POST {{host}}/rag
+Content-Type: application/json
+
+{ "question": "How long until I get my money back?", "mode": "rag", "lane": "local", "model": "llama3.2" }
+
+### Step 10 · Nothing above the cut-off (0.5): "couldn't find this", and NO model call (0 tokens)
+POST {{host}}/rag
+Content-Type: application/json
+
+{ "question": "Can I pay with bitcoin?", "mode": "rag", "lane": "local", "model": "llama3.2" }
+
+### Step 10 · Where RAG goes wrong: at 0.5 the right article (0.498) is dropped; try 0.45
+POST {{host}}/rag
+Content-Type: application/json
+
+{ "question": "my burger never showed up", "mode": "rag", "lane": "local", "model": "llama3.2", "minScore": 0.45 }
+

@@ -74,7 +74,8 @@ public static class VectorSearch
     static readonly SemaphoreSlim Gate = new(1, 1);
     static bool stored;
 
-    static async Task<(bool StoredNow, long Ms)> StoreOnce(VectorStoreCollection<int, HelpArticle> collection,
+    // internal: step 10 (Rag.cs) reuses it
+    internal static async Task<(bool StoredNow, long Ms)> StoreOnce(VectorStoreCollection<int, HelpArticle> collection,
                                                            IEmbeddingGenerator<string, Embedding<float>> embeddings, string? prefix)
     {
         if (stored) return (false, 0);

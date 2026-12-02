@@ -7,7 +7,7 @@ Session 3 is a Minimal API built on `IChatClient` (Microsoft.Extensions.AI).
 |---|---|
 | `session-1-http-call/` | An LLM is just an HTTP call: the request JSON, the response JSON, tokens and temperature |
 | `session-2-prompts-to-json/` | Prompt engineering for a food delivery support desk: vague prompt → JSON → JSON Schema → a C# record, then predictability, a rulebook test set and prompt injection |
-| `session-3-ichatclient-api/` | The same support desk as a Minimal API on `IChatClient`: swap OpenAI ↔ Ollama in `appsettings.json`, strict structured output, chat memory, streaming, and a cache/logging middleware pipeline. Has a small page at http://localhost:5080 with one tab per step. Session 4 adds step 8 (cloud vs local side by side); Session 5 adds step 9 (embeddings and vector search over 10 help-centre articles, in-memory or pgvector). |
+| `session-3-ichatclient-api/` | The same support desk as a Minimal API on `IChatClient`: swap OpenAI ↔ Ollama in `appsettings.json`, strict structured output, chat memory, streaming, and a cache/logging middleware pipeline. Has a small page at http://localhost:5080 with one tab per step. Session 4 adds step 8 (cloud vs local side by side); Session 5 adds step 9 (embeddings and vector search over 10 help-centre articles, in-memory or pgvector); Session 6 adds step 10 (a RAG endpoint on that store). Each step has its own folder under `Steps/`. |
 
 ## Setup
 
