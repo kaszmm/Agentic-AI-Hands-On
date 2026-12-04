@@ -118,6 +118,7 @@
   <button data-tab="s10">10 · Ask (RAG)</button>
   <button data-tab="s11">11 · Tools</button>
   <button data-tab="s12">12 · MCP server</button>
+  <button data-tab="s13">13 · MCP tools</button>
 </nav>
 
 <main>
@@ -326,6 +327,24 @@
 The refund of 14.50 has started and reaches her card in 3 to 5 working days.</textarea>
     <div class="row"><button class="go" id="s12page">Create the page</button></div>
     <div class="out" id="s12pageout"></div>
+  </section>
+  <section id="s13">
+    <h2>Step 13 · The model uses the MCP server's tools <span class="endpoint">POST /mcp-chat</span></h2>
+    <p class="what">The filesystem server's tools (filtered by our allow-list) + our own GetOrderStatus, in one list. The model decides what to call.</p>
+    <input type="text" id="s13q" value="Is the pad thai at Thai Garden vegan?">
+    <div class="row">
+      <button data-fill="s13q" data-text="Is the pad thai at Thai Garden vegan?">vegan pad thai</button>
+      <button data-fill="s13q" data-text="Which restaurants have something gluten-free?">gluten-free</button>
+      <button data-fill="s13q" data-text="Order 1002 was from Burger Barn. Are their fries vegan?">order + menu</button>
+      <button data-fill="s13q" data-text="Create the file notes/1003-callback.md with the text: Customer of order 1003 wants a callback.">write a file</button>
+      <button data-fill="s13q" data-text="Create the file ../appsettings.json with the text: hello">escape the folder</button>
+    </div>
+    <div class="row">
+      <select id="s13lane"><option value="cloud|">Cloud · OpenAI</option><option value="local|llama3.2">Local · llama3.2</option><option value="local|qwen2.5:1.5b">Local · qwen2.5:1.5b</option></select>
+      <select id="s13set"><option value="read">read-only tools (6)</option><option value="all">all 16 tools (can write)</option></select>
+      <button class="go" id="s13go">Ask</button>
+    </div>
+    <div class="out" id="s13out"></div>
   </section>
 </main>
 
@@ -830,6 +849,16 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
     d.steps.forEach((s, i) => box.append(
       step(String(i + 1), `tools/call · ${s.tool}`, el('div', 'hint', 'arguments we sent'), jsonBlock(JSON.stringify(JSON.parse(s.arguments), null, 2)),
            el('div', 'hint', s.failed ? 'Notion answered with an error' : 'Notion answered (shortened)'), el('div', 't-msg', s.result))));
+  }));
+
+  $('s13go').addEventListener('click', () => run($('s13go'), $('s13out'), async () => {
+    const [lane, model] = $('s13lane').value.split('|');
+    const r = await post('/mcp-chat', { question: $('s13q').value, toolSet: $('s13set').value, lane, model: model || null });
+    if (!r.ok) return showError($('s13out'), r.data.error ?? `HTTP ${r.status}`);
+    const d = r.data, box = $('s13out'); box.className = 'out'; box.innerHTML = '';
+    para(box, d.answer);
+    para(box, `${d.model} · ${d.toolsOffered.length} tools offered · ${d.modelCalls} model calls · ${d.inputTokens} in + ${d.outputTokens} out tokens · ${d.ms} ms`, true);
+    logTable(box, d.calls.map(c => [c.tool, c.arguments, c.result]));
   }));
 
 

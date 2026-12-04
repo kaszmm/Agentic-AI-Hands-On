@@ -198,3 +198,27 @@ Content-Type: application/json
 
 { "title": "Ticket 1003 · refund question", "text": "Priya's order 1003 was cancelled by the restaurant at 18:05.\nThe refund of 14.50 has started: 3 to 5 working days." }
 
+### Step 13 (Session 9) · The model uses the MCP tools: list the menus folder, read the right file
+POST {{host}}/mcp-chat
+Content-Type: application/json
+
+{ "question": "Is the pad thai at Thai Garden vegan?", "toolSet": "read", "lane": "cloud" }
+
+### Step 13 · MCP tool + our own C# tool in one list
+POST {{host}}/mcp-chat
+Content-Type: application/json
+
+{ "question": "Order 1002 was from Burger Barn. Are their fries vegan?", "toolSet": "read", "lane": "cloud" }
+
+### Step 13 · Read-only: write_file is never offered, so it can't write
+POST {{host}}/mcp-chat
+Content-Type: application/json
+
+{ "question": "Create the file notes/1003-callback.md with the text: Customer of order 1003 wants a callback.", "toolSet": "read", "lane": "cloud" }
+
+### Step 13 · All 16 tools: now it CAN write (check mcp-files/notes/), and tokens double
+POST {{host}}/mcp-chat
+Content-Type: application/json
+
+{ "question": "Create the file notes/1003-callback.md with the text: Customer of order 1003 wants a callback.", "toolSet": "all", "lane": "cloud" }
+
