@@ -134,6 +134,7 @@
   <button data-tab="s15">15 · Writer → Reviewer</button>
   <button data-tab="s16">16 · Approval</button>
   <button data-tab="s17">17 · Evaluate</button>
+  <button data-tab="s18">18 · Traces</button>
 </nav>
 
 <main>
@@ -426,6 +427,19 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
       <button class="go" id="s17outcome">Run the outcome checks (agent + outbox)</button>
     </div>
     <div class="out" id="s17out"></div>
+  </section>
+  <section id="s18">
+    <h2>Step 18 · Traces <span class="endpoint">GET /traces</span></h2>
+    <p class="what">OpenTelemetry records every request as a trace: a tree of timed spans for the request, the agent run, each model call, each tool call and the HTTP calls underneath. Run something on any tab (or the buttons below), then refresh.</p>
+    <div class="row">
+      <button class="go" id="s18agent">Run /agent (cloud)</button>
+      <button class="go" id="s18local">Run /agent (local)</button>
+      <button class="go" id="s18rag">Run /rag (local)</button>
+      <button id="s18refresh">Refresh traces</button>
+      <button id="s18clear">Clear</button>
+    </div>
+    <div class="out" id="s18list"></div>
+    <div class="out" id="s18out"></div>
   </section>
 </main>
 
@@ -1054,6 +1068,44 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
       ...d.rows.map(x => [x.trialsPassed === x.trials ? '✅' : '❌', x.case, x.expect, `${x.trialsPassed}/${x.trials}`, x.sent.join('\n') || '(nothing)'])], [1, 2, 4]);
   }));
 
+  // ── Step 18 · traces ──
+  let traces = [];
+  const priya = 'Hi, my order 1003 got cancelled and I am starving. When do I get my money back? - Priya';
+  async function loadTraces() {
+    const r = await get('/traces'); traces = r.ok ? r.data : [];
+    const box = $('s18list'); box.className = 'out'; box.innerHTML = '';
+    if (!traces.length) { box.textContent = '(no traces yet: run something)'; return; }
+    traces.forEach((t, i) => {
+      const b = document.createElement('button'); b.style.display = 'block'; b.style.margin = '4px 0';
+      b.textContent = `${new Date(t.started).toLocaleTimeString()} · ${t.name} · ${t.ms} ms · ${t.spans} spans` +
+        (t.inputTokens ? ` · ${t.inputTokens} + ${t.outputTokens} tokens` : '');
+      b.addEventListener('click', () => showTrace(t)); box.append(b);
+    });
+    showTrace(traces[0]);
+  }
+  function showTrace(t) {
+    const box = $('s18out'); box.className = 'out'; box.innerHTML = '';
+    const depth = {}; for (const s of t.rows) depth[s.id] = s.parent ? (depth[s.parent] ?? 0) + 1 : 0;
+    for (const s of t.rows) {
+      const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:8px;margin:3px 0;font-size:13px';
+      const label = document.createElement('div'); label.style.cssText = `width:300px;padding-left:${depth[s.id] * 14}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis`;
+      label.textContent = s.name; label.title = Object.entries(s.tags).map(([k, v]) => `${k} = ${v}`).join('\n');
+      const lane = document.createElement('div'); lane.style.cssText = 'flex:1;position:relative;height:14px;background:rgba(127,127,127,.12);border-radius:3px';
+      const bar = document.createElement('div');
+      bar.style.cssText = `position:absolute;left:${100 * s.startMs / t.ms}%;width:${Math.max(0.4, 100 * s.ms / t.ms)}%;top:0;bottom:0;border-radius:3px;background:${
+        s.status === 'error' ? '#d9534f' : s.name.startsWith('chat') ? '#7c5cff' : s.name.startsWith('execute_tool') ? '#e0a100' : s.name.startsWith('invoke_agent') ? '#2a9d8f' : '#8a8f98'}`;
+      lane.append(bar);
+      const ms = document.createElement('div'); ms.style.cssText = 'width:70px;text-align:right'; ms.textContent = s.ms + ' ms';
+      row.append(label, lane, ms); box.append(row);
+    }
+    para(box, 'Hover a span name to see its tags (model, tokens, tool arguments and result…). Purple: model call · amber: tool · teal: agent · grey: HTTP.', true);
+  }
+  async function traceRun(button, url, body) { await run(button, $('s18out'), async () => { await post(url, body); await loadTraces(); }); }
+  $('s18agent').addEventListener('click', () => traceRun($('s18agent'), '/agent', { ticket: priya, lane: 'cloud' }));
+  $('s18local').addEventListener('click', () => traceRun($('s18local'), '/agent', { ticket: priya, lane: 'local' }));
+  $('s18rag').addEventListener('click', () => traceRun($('s18rag'), '/rag', { question: 'How long does a refund take?', lane: 'local' }));
+  $('s18refresh').addEventListener('click', loadTraces);
+  $('s18clear').addEventListener('click', async () => { await fetch('/traces', { method: 'DELETE' }); loadTraces(); });
 </script>
 </body>
 </html>

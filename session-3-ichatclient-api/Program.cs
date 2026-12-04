@@ -3,7 +3,7 @@
 //   Rider: run "support API · appsettings.json" (the file picks OpenAI or Ollama), then open Steps.http
 //   and click ▶ next to each step, or use the tabs on the support-desk page at http://localhost:5080
 // This file is the table of contents: what gets registered, then one line per step.
-// Each step's code is in its own folder under Steps/ (01-Ask … 17-Evaluation). Helpers/ is plumbing.
+// Each step's code is in its own folder under Steps/ (01-Ask … 18-Tracing). Helpers/ is plumbing.
 using Microsoft.Extensions.AI;
 
 Env.Load();
@@ -11,8 +11,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddDemoPlumbing();
 
+// ── Step 18 (Session 14) · OpenTelemetry: traces for requests, model calls, tool calls, agent runs (Steps/18-Tracing) ──
+builder.AddTracing();
+var sensitive = builder.Configuration.GetValue<bool>("Tracing:SensitiveData");   // prompts + answers in the trace? demo only
+
 // ── Step 2 · register the model once, like any other service (Steps/02-OneInterface/AiProvider.cs) ──
 builder.Services.AddChatClient(AiProvider.Create(builder.Configuration))
+    .UseOpenTelemetry(sourceName: Step18.Source, configure: o => o.EnableSensitiveData = sensitive)   // step 18
     .Use(inner => new CallLogger(inner));            // step 7: our own middleware logs every real call
 
 // ── Step 7 · a second client for FAQ questions, with a cache in front ──────
@@ -25,8 +30,10 @@ builder.Services.AddKeyedChatClient("faq", AiProvider.Create(builder.Configurati
 // ── Step 8 (Session 4) · BOTH providers at once, for the cloud-vs-local comparison ──
 // A factory, so a missing OpenAI key only fails the cloud lane, not the whole app.
 builder.Services.AddKeyedChatClient("cloud", sp => AiProvider.Create(builder.Configuration, "OpenAI"))
+    .UseOpenTelemetry(sourceName: Step18.Source, configure: o => o.EnableSensitiveData = sensitive)   // step 18
     .Use(inner => new CallLogger(inner));
 builder.Services.AddKeyedChatClient("local", sp => AiProvider.Create(builder.Configuration, "Ollama"))
+    .UseOpenTelemetry(sourceName: Step18.Source, configure: o => o.EnableSensitiveData = sensitive)   // step 18
     .Use(inner => new CallLogger(inner));
 
 // ── Step 9 (Session 5) · an embedding model + a vector store for the help centre ──
@@ -70,5 +77,6 @@ app.MapWriterReviewer();  // step 15  POST /review-reply      Steps/15-WriterRev
 app.MapApproval();        // step 16  POST /approval, /approval/{id}/decide   Steps/16-HumanApproval
 app.MapEvaluation();      // step 17  POST /eval              Steps/17-Evaluation
 app.MapOutcomeEvaluation();   // step 17  POST /eval/outcome      Steps/17-Evaluation
+app.MapTraces();          // step 18  GET /traces            Steps/18-Tracing
 
 app.Run();

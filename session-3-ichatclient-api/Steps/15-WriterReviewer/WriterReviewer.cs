@@ -64,7 +64,7 @@ public static class Step15
                 ModelId = lane == "local" ? config["AI:Ollama:Model"] : config["AI:OpenAI:Model"],
                 Temperature = 0,
             },
-        });
+        }).Traced(config);   // step 18: one "invoke_agent" span per run
 
     // A small model sometimes wraps the JSON in text. If it can't be read, treat that as "not approved".
     static Review Read(string text)

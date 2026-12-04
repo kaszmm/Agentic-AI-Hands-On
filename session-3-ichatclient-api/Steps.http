@@ -325,3 +325,14 @@ Content-Type: application/json
 
 { "lane": "cloud", "judge": false }
 
+### Step 18 (Session 14) · Make a trace: run the agent (do it 3 times, the first one is slower)
+POST {{host}}/agent
+Content-Type: application/json
+
+{ "ticket": "Hi, my order 1003 got cancelled and I am starving. When do I get my money back? - Priya", "lane": "cloud" }
+
+### Step 18 · Read the traces: one per request, newest first, each a list of spans with timings and gen_ai.* tags
+GET {{host}}/traces
+
+### Step 18 · Forget them
+DELETE {{host}}/traces

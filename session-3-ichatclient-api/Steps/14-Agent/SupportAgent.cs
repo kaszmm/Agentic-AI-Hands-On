@@ -48,7 +48,7 @@ public static class Step14
                     ModelId = model,
                     Temperature = 0,
                 },
-            });
+            }).Traced(config);                                                     // step 18: one "invoke_agent" span per run
 
             // ── Memory: a session holds the conversation, so a follow-up can say "make it shorter" ──
             var sessionId = body.SessionId ?? Guid.NewGuid().ToString("N")[..8];
