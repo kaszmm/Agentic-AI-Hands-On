@@ -191,3 +191,27 @@ Content-Type: application/json
 
 { "question": "Where is my order?", "mode": "auto", "lane": "local", "model": "llama3.2" }
 
+### Step 12 (Session 8) · Start the filesystem MCP server and list its tools (first call ~10–30 s: npx downloads it)
+GET {{host}}/mcp/files
+
+### Step 12 · The official test server: tools, resources AND prompts
+GET {{host}}/mcp/everything
+
+### Step 12 · Call a tool yourself, no model: read a menu
+POST {{host}}/mcp/files/call
+Content-Type: application/json
+
+{ "tool": "read_text_file", "arguments": { "path": "menus/thai-garden.md" } }
+
+### Step 12 · The server's own boundary: a path outside mcp-files/ is refused
+POST {{host}}/mcp/files/call
+Content-Type: application/json
+
+{ "tool": "read_text_file", "arguments": { "path": "C:/Windows/win.ini" } }
+
+### Step 12 · Read a resource (the everything server has 8)
+POST {{host}}/mcp/everything/read
+Content-Type: application/json
+
+{ "uri": "demo://resource/static/document/features.md" }
+

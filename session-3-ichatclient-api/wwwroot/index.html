@@ -117,6 +117,7 @@
   <button data-tab="s9">9 · Help-centre search</button>
   <button data-tab="s10">10 · Ask (RAG)</button>
   <button data-tab="s11">11 · Tools</button>
+  <button data-tab="s12">12 · MCP server</button>
 </nav>
 
 <main>
@@ -315,6 +316,27 @@
       <div class="t-row"><h3>3 · 🔁 Full loop <small>UseFunctionInvocation() runs the tool and asks again</small></h3><div class="out" id="s11auto"></div></div>
     </div>
   </section>
+  <section id="s12">
+    <h2>Step 12 · Look inside an MCP server <span class="endpoint">GET /mcp/{server}</span></h2>
+    <p class="what">No model here. This is what any MCP client sees: who the server is, and its tools, resources and prompts. The first load starts the server with npx (10–30 s).</p>
+    <div class="row">
+      <select id="s12server"><option value="files">files · official filesystem server (mcp-files/ only)</option><option value="everything">everything · official test server</option></select>
+      <button class="go" id="s12go">Connect and list</button>
+    </div>
+    <div class="out" id="s12out"></div>
+    <h3>Call a tool yourself</h3>
+    <div class="row">
+      <input type="text" id="s12tool" value="read_text_file" style="width:200px">
+      <input type="text" id="s12args" value='{"path":"menus/thai-garden.md"}' style="flex:1">
+      <button class="go" id="s12call">Call</button>
+    </div>
+    <div class="row">
+      <button data-fill="s12args" data-text='{"path":"menus"}'>list_directory: menus</button>
+      <button data-fill="s12args" data-text='{"path":"C:/Windows/win.ini"}'>outside the folder</button>
+      <button data-fill="s12args" data-text='{"a":14.5,"b":5}'>get-sum (everything)</button>
+    </div>
+    <div class="out" id="s12callout"></div>
+  </section>
 </main>
 
 <script>
@@ -327,6 +349,11 @@
     return { ok: res.ok, status: res.status, data };
   }
 
+  async function get(url) {
+    const res = await fetch(url);
+    const data = await res.json();
+    return { ok: res.ok, status: res.status, data };
+  }
   function meta(a, ms) {
     return `${a.model} · ${a.inputTokens} in + ${a.outputTokens} out · ${ms} ms`;
   }
@@ -790,6 +817,35 @@
     ['none', 'request', 'auto'].forEach((m, i) => replies[i].ok
       ? toolsBox($('s11' + m), replies[i].data)
       : showError($('s11' + m), replies[i].data.error ?? `HTTP ${replies[i].status}`));
+  }));
+
+  // ── Steps 12–14 · MCP and the agent ──
+  function logTable(box, rows) {
+    if (!rows.length) return;
+    const table = document.createElement('table');
+    table.className = 'cases';
+    for (const r of rows) { const tr = table.insertRow(); r.forEach(c => tr.insertCell().textContent = c); }
+    box.append(table);
+  }
+  function para(box, text, hint) { const p = document.createElement('p'); p.textContent = text; if (hint) p.className = 'hint'; box.append(p); }
+
+  $('s12go').addEventListener('click', () => run($('s12go'), $('s12out'), async () => {
+    const r = await get('/mcp/' + $('s12server').value);
+    if (!r.ok) return showError($('s12out'), r.data.error ?? `HTTP ${r.status}`);
+    const d = r.data, box = $('s12out');
+    box.className = 'out'; box.innerHTML = '';
+    para(box, `${d.name} ${d.version} · started in ${d.startMs} ms · listed in ${d.listMs} ms`, true);
+    para(box, `🔧 ${d.tools.length} tools`); logTable(box, d.tools.map(t => [t.name, t.description ?? '']));
+    para(box, `📄 ${d.resources.length} resources`); logTable(box, d.resources.map(x => [x.uri, x.description ?? x.name]));
+    para(box, `💬 ${d.prompts.length} prompts`); logTable(box, d.prompts.map(x => [x.name, x.description ?? '']));
+  }));
+
+  $('s12call').addEventListener('click', () => run($('s12call'), $('s12callout'), async () => {
+    let args; try { args = JSON.parse($('s12args').value || '{}'); } catch { return showError($('s12callout'), 'Arguments must be JSON'); }
+    const r = await post(`/mcp/${$('s12server').value}/call`, { tool: $('s12tool').value, arguments: args });
+    if (!r.ok) return showError($('s12callout'), r.data.error ?? `HTTP ${r.status}`);
+    const box = $('s12callout'); box.className = 'out'; box.innerHTML = '';
+    para(box, r.data.result); para(box, `${r.data.isError ? '❌ isError: true' : '✅ ok'} · ${r.data.ms} ms`, true);
   }));
 
 
