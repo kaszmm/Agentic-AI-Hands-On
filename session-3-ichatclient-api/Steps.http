@@ -252,3 +252,22 @@ POST {{host}}/agent
 Content-Type: application/json
 
 { "ticket": "Priya just called back: she wants a call at 6 pm about the refund. Add that to her ticket.", "sessionId": "demo3", "lane": "cloud", "notion": true }
+
+### Step 15 (Session 11) · Writer → Reviewer: local Writer, cloud Reviewer (watch the rounds)
+POST {{host}}/review-reply
+Content-Type: application/json
+
+{ "ticket": "My pizza came cold AND an hour late, this is the second time!! - Tom", "writer": "local", "reviewer": "cloud", "maxRounds": 3 }
+
+### Step 15 · The Reviewer catches a missing order lookup (rule 5)
+POST {{host}}/review-reply
+Content-Type: application/json
+
+{ "ticket": "Hi, my order 1003 got cancelled and I am starving. When do I get my money back? - Priya", "writer": "local", "reviewer": "cloud" }
+
+### Step 15 · Both cloud
+POST {{host}}/review-reply
+Content-Type: application/json
+
+{ "ticket": "My pizza came cold AND an hour late, this is the second time!! - Tom", "writer": "cloud", "reviewer": "cloud" }
+

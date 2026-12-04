@@ -64,7 +64,7 @@ public static class Step14
         });
 
     // A small job description, written as steps. The agent decides how to do each one.
-    const string Instructions = """
+    internal const string Instructions = """
         You are a support agent for a food delivery app. You receive a customer's ticket and write the reply an agent will send.
         1. If the ticket mentions an order number, look it up with GetOrderStatus.
         2. Look up the policy that applies with SearchHelpCentre.
