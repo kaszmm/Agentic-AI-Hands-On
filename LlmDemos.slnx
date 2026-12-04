@@ -8,4 +8,7 @@
   <Folder Name="/session-3-ichatclient-api/">
     <Project Path="session-3-ichatclient-api/ChatApi.csproj" />
   </Folder>
+  <Folder Name="/session-15-aspire-apphost/">
+    <Project Path="session-15-aspire-apphost/SupportDesk.AppHost.csproj" />
+  </Folder>
 </Solution>
