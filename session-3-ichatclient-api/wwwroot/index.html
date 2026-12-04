@@ -87,6 +87,7 @@
   <button data-tab="s8">8 · Cloud vs local</button>
   <button data-tab="s9">9 · Help-centre search</button>
   <button data-tab="s10">10 · Ask (RAG)</button>
+  <button data-tab="s11">11 · Tools</button>
 </nav>
 
 <main>
@@ -259,6 +260,31 @@
       <div class="lane"><h3>📚 RAG · answers from the help centre</h3><div class="out" id="s10rag"></div></div>
     </div>
     <details style="margin-top:12px"><summary class="hint">The exact prompt the RAG side sent</summary><pre class="out" id="s10prompt"></pre></details>
+  </section>
+  <section id="s11">
+    <h2>Step 11 · Let the model call C# <span class="endpoint">POST /tools</span></h2>
+    <p class="what">Two C# methods are offered as tools: GetOrderStatus (4 fake orders: 1001–1004) and SearchHelpCentre (step 9). Same question, three ways: no tools, tools offered but not run, and the full loop.</p>
+    <input type="text" id="s11q" value="Where is my order 1001?">
+    <div class="row">
+      <button data-fill="s11q" data-text="Where is my order 1001?">order status</button>
+      <button data-fill="s11q" data-text="My food arrived cold, what can you do?">policy</button>
+      <button data-fill="s11q" data-text="Thanks, that is all!">needs no tool</button>
+      <button data-fill="s11q" data-text="Where is my order?">no order number</button>
+      <button data-fill="s11q" data-text="Order 1003 was cancelled. When do I get my money back?">needs both tools</button>
+    </div>
+    <div class="row">
+      <select id="s11lane" title="Which chat model answers">
+        <option value="cloud|">Cloud · OpenAI</option>
+        <option value="local|llama3.2">Local · llama3.2</option>
+        <option value="local|qwen2.5:1.5b">Local · qwen2.5:1.5b</option>
+      </select>
+      <button class="go" id="s11go">Run all three</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+      <div class="lane"><h3>🙊 No tools · it can only talk</h3><div class="out" id="s11none"></div></div>
+      <div class="lane"><h3>✋ Tools offered · the model's request</h3><div class="out" id="s11request"></div></div>
+      <div class="lane"><h3>🔁 Full loop · UseFunctionInvocation()</h3><div class="out" id="s11auto"></div></div>
+    </div>
   </section>
 </main>
 
@@ -653,6 +679,61 @@
     if (!rag.ok) return showError($('s10rag'), rag.data.error ?? `HTTP ${rag.status}`);
     ragBox($('s10rag'), rag.data);
     $('s10prompt').textContent = rag.data.promptSent || '(nothing sent: no article passed the cut-off)';
+  }));
+
+  // ── Step 11 · tools: the same question with no tools, tools offered, and the full loop ──
+  function toolsBox(box, d) {
+    box.className = 'out';
+    box.innerHTML = '';
+    const answer = document.createElement('p');
+    answer.textContent = d.answer || '(no text: the model only sent back a tool request)';
+    const meta = document.createElement('p');
+    meta.className = 'hint';
+    meta.textContent = `${d.model} · ${d.modelCalls} model call(s) · ${d.inputTokens} in + ${d.outputTokens} out tokens · ${d.ms} ms`;
+    box.append(answer, meta);
+    const rows = [...d.modelAskedFor.map(a => ['asked', a]), ...d.toolsRun.map(t => ['ran', `${t.tool}(${t.arguments}) → ${t.result}`])];
+    if (rows.length) {
+      const table = document.createElement('table');
+      table.className = 'cases';
+      for (const [kind, text] of rows) {
+        const tr = table.insertRow();
+        tr.insertCell().textContent = kind === 'asked' ? '✋ model asked' : '⚙️ C# ran';
+        tr.insertCell().textContent = text;
+      }
+      box.append(table);
+    }
+    // Every round trip, opened up: what we sent → the raw JSON the model sent back → how MEAI read it.
+    for (const r of d.rounds ?? []) {
+      const det = document.createElement('details');
+      const sum = document.createElement('summary');
+      sum.textContent = `🔎 Round ${r.n}: sent ${r.sent.length} message(s)` +
+        (r.toolsOffered.length ? ` + ${r.toolsOffered.length} tool descriptions` : '') + ` · finish reason: ${r.finishReason ?? '?'}`;
+      const block = (title, text) => {
+        const h = document.createElement('p'); h.className = 'hint'; h.textContent = title;
+        const pre = document.createElement('pre'); pre.textContent = text;
+        pre.style.cssText = 'white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto;font-size:12px';
+        det.append(h, pre);
+      };
+      det.append(sum);
+      block('1 · What we sent (as Microsoft.Extensions.AI messages)', r.sent.join('\n'));
+      block('2 · What came back: the provider\'s raw JSON', r.rawReply);
+      block('3 · How Microsoft.Extensions.AI read it', r.readAs.join('\n') +
+        (r.readAs.some(x => x.includes('FunctionCallContent'))
+          ? (d.mode === 'auto' ? '\n→ a FunctionCallContent: UseFunctionInvocation() runs that C# method and starts the next round'
+                               : '\n→ a FunctionCallContent, but nothing runs it in this mode: the request is the answer')
+          : '\n→ only text: this is the final answer'));
+      box.append(det);
+    }
+  }
+
+  $('s11go').addEventListener('click', () => run($('s11go'), $('s11auto'), async () => {
+    const [lane, model] = $('s11lane').value.split('|');
+    const body = { question: $('s11q').value, lane, model: model || null };
+    for (const m of ['none', 'request']) { $('s11' + m).className = 'out'; $('s11' + m).textContent = 'thinking…'; }
+    const replies = await Promise.all(['none', 'request', 'auto'].map(mode => post('/tools', { ...body, mode })));
+    ['none', 'request', 'auto'].forEach((m, i) => replies[i].ok
+      ? toolsBox($('s11' + m), replies[i].data)
+      : showError($('s11' + m), replies[i].data.error ?? `HTTP ${replies[i].status}`));
   }));
 
 

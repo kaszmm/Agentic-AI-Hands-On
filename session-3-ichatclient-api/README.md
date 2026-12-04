@@ -39,6 +39,7 @@ Key: `OPENAI_API_KEY` in the `.env` file at the repo root (copy `.env.example`; 
 | ★ `Steps/08-CloudVsLocal/` | step 8 (Session 4): `Compare.cs`, cloud vs local side by side |
 | ★ `Steps/09-VectorSearch/` | step 9 (Session 5): `HelpCentre.cs` (the 10 articles) and `VectorSearch.cs` (`/embed`, `/similarity`, `/search`) |
 | ★ `Steps/10-Rag/` | step 10 (Session 6): `Rag.cs`, `POST /rag`, retrieve → filter (cut-off) → augment → generate |
+| ★ `Steps/11-Tools/` | step 11 (Session 7): `SupportTools.cs` (two C# methods as tools) and `Tools.cs` (`POST /tools` in three modes) |
 | `Steps.http` | the requests for every step |
 | `wwwroot/index.html` | the support-desk page: one tab per step (plain HTML + JS, no framework) |
 | `Helpers/` | plumbing: request/response records, enums as words in JSON, friendly errors |
@@ -58,6 +59,7 @@ Key: `OPENAI_API_KEY` in the `.env` file at the repo root (copy `.env.example`; 
 | 8 *(Session 4)* | `POST /compare/{cloud\|local}` | ★ `Compare.cs`: two keyed clients (OpenAI + Ollama) run Session 2's rulebook and fraud tickets; tab 8 shows them side by side with score, time, tokens, cost and where the data went |
 | 9 *(Session 5)* | `POST /embed` · `/similarity` · `/search` | ★ `HelpCentre.cs` + `VectorSearch.cs`: an `IEmbeddingGenerator` (nomic-embed-text on Ollama, or OpenAI) and a `VectorStore` (in-memory or Postgres + pgvector, set by `VectorStore:Provider`). 9A shows a sentence as 768 numbers, 9B scores two sentences, 9C stores 10 help-centre articles once and searches them, next to a keyword search |
 | 10 *(Session 6)* | `POST /rag` | ★ `Rag.cs`: RAG on step 9's store. Retrieves the top 3 articles, drops those under `Rag:MinScore` (0.5; none left = "couldn't find this", no model call), pastes the rest into the prompt with rules (only these articles, cite [n], say "I don't know"), and answers with the `local` or `cloud` client. Tab 10 shows the model alone vs RAG side by side, the sources with scores and the exact prompt |
+| 11 *(Session 7)* | `POST /tools` | ★ `Steps/11-Tools/`: two C# methods become tools with `AIFunctionFactory.Create`: `GetOrderStatus` (a stub with 4 orders, 1001–1004) and `SearchHelpCentre` (step 9's search). `mode: "none"` gives no tools, `"request"` offers them but runs nothing (you see the model's request: a name + JSON arguments), `"auto"` adds `UseFunctionInvocation()` for the full loop. Tab 11 runs all three side by side with what the model asked for and what C# ran |
 
 **Step 8 results (2026-11-26, 16 GB laptop, no GPU).** Rulebook, AI alone / + C# priority: gpt-5.4-mini 9/10 / 10/10 · llama3.2 5/10 / 8/10 · qwen2.5:1.5b 2/10 / 5/10.
 Fraud control, AI alone / + `SafetyRules`: GPT 4/4 / 4/4 · llama3.2 3/4 / 4/4 · qwen2.5:1.5b 3/4 / 4/4 (both local models auto-refund the injection).
@@ -77,6 +79,12 @@ The connection string in `appsettings.json` is for that local container only. Ne
 
 Every reply shows `model`, `inputTokens`, `outputTokens` and `modelCallsSoFar`. The Run window prints one
 `→ model call #n · messages sent · tokens · ms` line per real call, from `CallLogger`.
+
+**Step 11 results (2026-12-02, same laptop, temperature 0, llama3.2 local vs gpt-5.4-mini cloud).** "Where is my order 1001?": with no tools llama3.2 invented "being prepared, 30–40 minutes" (it is out for delivery, 12 minutes away); GPT said it can't see orders. With tools offered, both replied with only a request, `GetOrderStatus({"orderId":1001})`, and no text. With the full loop, both answered correctly: 2 model calls, ~540–640 input tokens vs ~40–55 without tools (the tool descriptions travel with every call). The model decides: "Thanks, that is all!" called no tool on either. Where it goes wrong: with no order number, llama3.2 called `GetOrderStatus(12345)`, an invented number (our C# said "no order", then it asked); GPT asked for the number first. For cold food llama3.2 found the right article but left out the €5 voucher; GPT included it. "Order 1003 was cancelled, when do I get my money back?": both only searched the help centre and never checked the order, so neither mentioned that the 14.50 refund had already started. Local ~4–13 s per question, cloud ~1–2 s.
+
+**Step 11 on OpenAI by default (2026-12-04).** `POST /tools` now uses the cloud lane when no lane is given, tab 11 starts on "Cloud · OpenAI", and Steps.http keeps two llama3.2 requests for the comparison. Rerun with gpt-5.4-mini: all seven questions behaved as on 2026-12-02. Order 1001 in the full loop: 2 calls, 640 input tokens, 2.2 s, correct. Cold food: €5 voucher included (7.4 s). No order number: it asked for it. Order 1003: it still only searched the help centre and never checked the order.
+
+**Seeing every round trip (2026-12-04).** `Tools.cs` now puts a `RoundRecorder` (a `DelegatingChatClient`) under `UseFunctionInvocation()`, and `POST /tools` returns `rounds`: for each call to the model, the messages we sent, the provider's raw JSON reply (for OpenAI, the exact `chat.completion` body) and how MEAI read it. Tab 11 shows them as "🔎 Round n" panels. For "Where is my order 1001?" in the full loop: round 1 comes back with `finish_reason: "tool_calls"`, no content, and `"arguments": "{\"orderId\":1001}"` (a string the model wrote), which MEAI reads as `FunctionCallContent name=GetOrderStatus`. Our C# runs it, and round 2 sends the question, the request and a `FunctionResultContent` with the same `callId`, and gets `finish_reason: "stop"` with the answer. 290 then 350 prompt tokens.
 
 
 ## Results (2026-11-23)

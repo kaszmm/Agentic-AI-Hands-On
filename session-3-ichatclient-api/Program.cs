@@ -3,7 +3,7 @@
 //   Rider: run "support API · appsettings.json" (the file picks OpenAI or Ollama), then open Steps.http
 //   and click ▶ next to each step, or use the tabs on the support-desk page at http://localhost:5080
 // This file is the table of contents: what gets registered, then one line per step.
-// Each step's code is in its own folder under Steps/ (01-Ask … 10-Rag). Helpers/ is plumbing.
+// Each step's code is in its own folder under Steps/ (01-Ask … 11-Tools). Helpers/ is plumbing.
 using Microsoft.Extensions.AI;
 
 Env.Load();
@@ -49,5 +49,7 @@ app.MapCompare();        // step 8   POST /compare/{lane}   Steps/08-CloudVsLoca
 app.MapVectorSearch();   // step 9   POST /embed /similarity /search   Steps/09-VectorSearch
 app.MapRag();            // step 10  POST /rag              Steps/10-Rag
 
+// ── Milestone 3 · Session 7: tools ──
+app.MapTools();          // step 11  POST /tools            Steps/11-Tools
 
 app.Run();

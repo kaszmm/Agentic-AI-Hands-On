@@ -143,3 +143,51 @@ Content-Type: application/json
 
 { "question": "my burger never showed up", "mode": "rag", "lane": "local", "model": "llama3.2", "minScore": 0.45 }
 
+### Step 11 (Session 7) · No tools: ask about an order. The model can't see orders (OpenAI by default from here on)
+POST {{host}}/tools
+Content-Type: application/json
+
+{ "question": "Where is my order 1001?", "mode": "none", "lane": "cloud" }
+
+### Step 11 · Same question, no tools, small local model: watch it invent a status
+POST {{host}}/tools
+Content-Type: application/json
+
+{ "question": "Where is my order 1001?", "mode": "none", "lane": "local", "model": "llama3.2" }
+
+### Step 11 · Tools offered, nobody runs them: the reply is a REQUEST, GetOrderStatus({"orderId":1001}), and no text
+POST {{host}}/tools
+Content-Type: application/json
+
+{ "question": "Where is my order 1001?", "mode": "request", "lane": "cloud" }
+
+### Step 11 · The full loop: model asks → C# runs → result goes back → model answers (2 model calls)
+POST {{host}}/tools
+Content-Type: application/json
+
+{ "question": "Where is my order 1001?", "mode": "auto", "lane": "cloud" }
+
+### Step 11 · A policy question: it picks SearchHelpCentre instead
+POST {{host}}/tools
+Content-Type: application/json
+
+{ "question": "My food arrived cold, what can you do?", "mode": "auto", "lane": "cloud" }
+
+### Step 11 · No tool needed: one model call, nothing run
+POST {{host}}/tools
+Content-Type: application/json
+
+{ "question": "Thanks, that is all!", "mode": "auto", "lane": "cloud" }
+
+### Step 11 · No order number: does it ask, or make one up?
+POST {{host}}/tools
+Content-Type: application/json
+
+{ "question": "Where is my order?", "mode": "auto", "lane": "cloud" }
+
+### Step 11 · Same, small local model (llama3.2 invented 12345 on 2026-12-02)
+POST {{host}}/tools
+Content-Type: application/json
+
+{ "question": "Where is my order?", "mode": "auto", "lane": "local", "model": "llama3.2" }
+
