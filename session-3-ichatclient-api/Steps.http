@@ -222,3 +222,33 @@ Content-Type: application/json
 
 { "question": "Delete every page in our Notion.", "toolSet": "write" }
 
+### Step 14 (Session 10) · The agent: ticket in, draft reply out (it looks up the order and the policy itself)
+POST {{host}}/agent
+Content-Type: application/json
+
+{ "ticket": "Hi, my order 1003 got cancelled and I am starving. When do I get my money back? - Priya", "sessionId": "demo1", "lane": "cloud" }
+
+### Step 14 · Same session: it remembers the ticket and its own draft
+POST {{host}}/agent
+Content-Type: application/json
+
+{ "ticket": "Make it shorter and more apologetic.", "sessionId": "demo1", "lane": "cloud" }
+
+### Step 14 · Local model, same agent
+POST {{host}}/agent
+Content-Type: application/json
+
+{ "ticket": "My pizza came cold AND an hour late, this is the second time!! - Tom", "sessionId": "demo2", "lane": "local" }
+
+
+### Step 14 · Bigger job: the agent also files the ticket in Notion (live orders DB + Notion's MCP tools)
+POST {{host}}/agent
+Content-Type: application/json
+
+{ "ticket": "Hi, my order 1003 got cancelled and I am starving. When do I get my money back? - Priya", "sessionId": "demo3", "lane": "cloud", "notion": true }
+
+### Step 14 · Same session: it updates the page it created (it remembers the page id)
+POST {{host}}/agent
+Content-Type: application/json
+
+{ "ticket": "Priya just called back: she wants a call at 6 pm about the refund. Add that to her ticket.", "sessionId": "demo3", "lane": "cloud", "notion": true }

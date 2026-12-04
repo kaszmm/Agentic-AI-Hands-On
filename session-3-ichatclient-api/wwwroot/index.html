@@ -39,6 +39,7 @@
   button:focus-visible, textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .out { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-top: 10px; white-space: pre-wrap; word-wrap: break-word; }
   .out:empty { display: none; }
+  .out pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }   /* tab 14's reply: long lines wrap instead of running off the card */
   .meta { display: block; margin-top: 8px; font: .78rem var(--mono); color: var(--muted); }
   .raw { font: .78rem/1.45 var(--mono); color: var(--muted); background: var(--bg); border-radius: 6px; padding: 8px 10px; margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .raw::before { content: "what the model sent: "; color: var(--ink); font-weight: 600; }
@@ -65,6 +66,8 @@
   .score { font-size: 1.6rem; font-weight: 700; }
   table.cases { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .84rem; }
   table.cases td { border-top: 1px solid var(--line); padding: 5px 4px; vertical-align: top; }
+  table.cases td { overflow-wrap: anywhere; }
+  @media (max-width: 720px) { .out table.cases td { display: block; border-top: 0; padding: 2px 4px; } .out table.cases tr td:first-child { border-top: 1px solid var(--line); padding-top: 8px; font-weight: 600; } }
   table.cases td.ms { font-family: var(--mono); color: var(--muted); text-align: right; white-space: nowrap; }
   .pass { color: var(--good); font-weight: 700; } .fail { color: var(--bad); font-weight: 700; }
   /* Step 11: one row per mode, one card per round trip */
@@ -86,13 +89,14 @@
   .t-badge.call { background: var(--accent-soft); color: var(--ink); }
   .t-badge.stop { background: var(--good-soft); color: var(--good); }
   .t-step { display: grid; grid-template-columns: 170px 1fr; gap: 14px; padding: 12px 14px; border-top: 1px solid var(--line); }
+  @media (max-width: 720px) { .t-step { grid-template-columns: 1fr; gap: 6px; } }
   .t-step h4 { margin: 2px 0 0; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
   .t-step h4 b { display: block; font-size: 1.1rem; color: var(--accent); }
   .t-list { display: grid; gap: 6px; min-width: 0; }
   .t-msg { font: .82rem/1.5 var(--mono); padding: 7px 10px; border-radius: 6px; background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; }
   .t-role { display: inline-block; min-width: 68px; font-weight: 700; }
   .t-kind { color: var(--accent); font-weight: 600; }
-  .t-json { margin: 0; font: .78rem/1.55 var(--mono); background: #0E1320; color: #C9D1E3; padding: 12px 14px; border-radius: 6px; max-height: 360px; overflow: auto; white-space: pre; }
+  .t-json { margin: 0; font: .78rem/1.55 var(--mono); background: #0E1320; color: #C9D1E3; padding: 12px 14px; border-radius: 6px; max-height: 360px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
   .t-json mark { background: #3A2E12; color: #F2B233; border-radius: 3px; padding: 0 2px; }
   .t-next { margin: 4px 0 0; font-size: .9rem; font-weight: 600; }
   @media (max-width: 700px) { .t-step { grid-template-columns: 1fr; gap: 6px; } }
@@ -119,6 +123,7 @@
   <button data-tab="s11">11 · Tools</button>
   <button data-tab="s12">12 · MCP server</button>
   <button data-tab="s13">13 · MCP tools</button>
+  <button data-tab="s14">14 · Agent</button>
 </nav>
 
 <main>
@@ -344,6 +349,30 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
     </div>
     <div class="out" id="s13out"></div>
   </section>
+  <section id="s14">
+    <h2>Step 14 · Your first agent <span class="endpoint">POST /agent</span></h2>
+    <p class="what">Microsoft Agent Framework: instructions + tools + a session. Chat with it like a colleague: paste a ticket, then keep talking.
+      Unlike tab 5, the page sends <b>only your new message</b>. The agent's session remembers the rest.</p>
+    <div class="row">
+      <select id="s14lane"><option value="cloud|">Cloud · OpenAI</option><option value="local|llama3.2">Local · llama3.2</option></select>
+      <label class="toggle"><input type="checkbox" id="s14notion"> Also file tickets in Notion (live orders DB + Notion's MCP tools)</label>
+      <span class="spacer"></span>
+      <span class="hint" id="s14session">session: (new)</span>
+      <button id="s14new">New chat</button>
+    </div>
+    <div class="chat" id="s14log"></div>
+    <div class="row">
+      <input type="text" id="s14q" placeholder="Type and press Enter" value="Hi, my order 1003 got cancelled and I am starving. When do I get my money back? - Priya">
+      <button class="go" id="s14go">Send</button>
+    </div>
+    <div class="row">
+      <button data-fill="s14q" data-text="Hi, my order 1003 got cancelled and I am starving. When do I get my money back? - Priya">cancelled order</button>
+      <button data-fill="s14q" data-text="My pizza came cold AND an hour late, this is the second time!! - Tom">cold + late</button>
+      <button data-fill="s14q" data-text="Where is my food?? Order 1001">where is it</button>
+      <button data-fill="s14q" data-text="Make it shorter and more apologetic.">follow-up: shorter</button>
+      <button data-fill="s14q" data-text="Priya just called back: she wants a call at 6 pm about the refund. Add that to her ticket.">follow-up: add to ticket</button>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -495,12 +524,12 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
   // ── Steps 5–6 · /chat and /chat/stream ─────────────────────────────────────
   let history = [];   // the conversation so far: the PAGE's memory, not the model's
 
-  function bubble(cls, text) {
+  function bubble(cls, text, log = $('log')) {   // step 14 passes its own chat log
     const div = document.createElement('div');
     div.className = 'msg ' + cls;
     div.textContent = text;
-    $('log').append(div);
-    $('log').scrollTop = $('log').scrollHeight;
+    log.append(div);
+    log.scrollTop = log.scrollHeight;
     return div;
   }
 
@@ -856,6 +885,40 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
     // same view as tab 11: every round MEAI ↔ model, then the tool that ran (our C# or Notion over MCP)
     toolsBox($('s13out'), { ...r.data, mode: 'auto', toolsRun: r.data.calls });
   }));
+
+  let agentSession = null;
+  $('s14new').addEventListener('click', () => { agentSession = null; $('s14log').innerHTML = ''; $('s14session').textContent = 'session: (new)'; });
+  async function agentChat() {
+    const text = $('s14q').value.trim();
+    if (!text || $('s14go').disabled) return;
+    const [lane, model] = $('s14lane').value.split('|');
+    bubble('me', text, $('s14log'));
+    $('s14q').value = '';
+    $('s14go').disabled = true;
+    const pending = bubble('bot', 'working…', $('s14log'));
+    try {
+      // Only the new message goes up. The agent's session (kept on the server) holds the conversation.
+      const r = await post('/agent', { ticket: text, sessionId: agentSession, lane, model: model || null, notion: $('s14notion').checked });
+      if (!r.ok) throw new Error(r.data.error ?? `HTTP ${r.status}`);
+      const d = r.data;
+      agentSession = d.sessionId; $('s14session').textContent = 'session: ' + d.sessionId;
+      pending.textContent = d.reply;
+      addMeta(pending, `${d.model} · ${d.modelCalls} model calls · ${d.inputTokens} in + ${d.outputTokens} out tokens · ${d.ms} ms`);
+      if (d.steps.length) {   // what the agent decided to do this turn
+        const steps = document.createElement('details');
+        steps.innerHTML = `<summary class="hint">${d.steps.length} tool call(s): ${d.steps.map(s => s.tool).join(' → ')}</summary>`;
+        d.steps.forEach(s => { const p = document.createElement('div'); p.className = 'raw'; p.textContent = `${s.tool} ${s.arguments} → ${s.result}`; steps.append(p); });
+        pending.append(steps);
+      } else addMeta(pending, 'no tools: everything it needed was in the session');
+    } catch (e) {
+      pending.textContent = 'Error: ' + e.message;
+    } finally {
+      $('s14go').disabled = false;
+      $('s14log').scrollTop = $('s14log').scrollHeight;
+    }
+  }
+  $('s14go').addEventListener('click', agentChat);
+  $('s14q').addEventListener('keydown', e => { if (e.key === 'Enter') agentChat(); });
 
 
 </script>

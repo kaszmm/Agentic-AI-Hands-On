@@ -17,7 +17,7 @@ public sealed class HelpArticle
 
     // The meaning of Title + Text as 768 numbers. Cosine similarity: same direction = same meaning.
     // 768 = what nomic-embed-text returns; OpenAI's text-embedding-3-small is asked for 768 too (AiProvider.cs).
-    [VectorStoreVector(Dimensions: 768, DistanceFunction = DistanceFunction.CosineSimilarity)]
+    [VectorStoreVector(768, DistanceFunction = DistanceFunction.CosineSimilarity)]
     public ReadOnlyMemory<float> Embedding { get; set; }
 }
 

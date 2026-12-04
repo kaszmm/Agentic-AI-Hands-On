@@ -9,8 +9,8 @@ using System.Diagnostics;
 using System.Numerics.Tensors;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.VectorData;
-using Microsoft.SemanticKernel.Connectors.InMemory;
-using Microsoft.SemanticKernel.Connectors.PgVector;
+using CommunityToolkit.VectorData.InMemory;
+using CommunityToolkit.VectorData.PgVector;   // these two moved here from Microsoft.SemanticKernel.Connectors.* (Session 10)
 
 public static class VectorSearch
 {
