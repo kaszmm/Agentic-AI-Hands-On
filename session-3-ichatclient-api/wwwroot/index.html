@@ -126,6 +126,7 @@
   <button data-tab="s14">14 · Agent</button>
   <button data-tab="s15">15 · Writer → Reviewer</button>
   <button data-tab="s16">16 · Approval</button>
+  <button data-tab="s17">17 · Evaluate</button>
 </nav>
 
 <main>
@@ -406,6 +407,16 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
     <div class="out" id="s16out"></div>
     <h3>Outbox</h3>
     <div class="out" id="s16outbox"></div>
+  </section>
+  <section id="s17">
+    <h2>Step 17 · Score it on a test set <span class="endpoint">POST /eval</span></h2>
+    <p class="what">12 questions with expected answers, run through step 10's RAG assistant. Scored by plain string checks and by an LLM judge (Microsoft.Extensions.AI.Evaluation). One run, one number.</p>
+    <div class="row">
+      <select id="s17lane"><option value="local">Local · llama3.2</option><option value="cloud">Cloud · OpenAI</option></select>
+      <label class="hint"><input type="checkbox" id="s17judge" checked> LLM judge (costs cloud tokens)</label>
+      <button class="go" id="s17go">Run the test set</button>
+    </div>
+    <div class="out" id="s17out"></div>
   </section>
 </main>
 
@@ -1005,6 +1016,17 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
     pre.textContent = JSON.stringify(await r.json(), null, 2); $('s16out').append(pre);
   });
   showOutbox();
+
+  // ── Step 17 · evaluation ──
+  $('s17go').addEventListener('click', () => run($('s17go'), $('s17out'), async () => {
+    const r = await post('/eval', { lane: $('s17lane').value, judge: $('s17judge').checked });
+    if (!r.ok) return showError($('s17out'), r.data.error ?? `HTTP ${r.status}`);
+    const d = r.data, box = $('s17out'); box.className = 'out'; box.innerHTML = '';
+    para(box, `${d.model}: ${d.passed}/${d.total} passed · ${d.averageEquivalence == null ? 'no judge' : 'average equivalence ' + d.averageEquivalence + ' / 5'} · ${Math.round(d.ms / 1000)} s`);
+    logTable(box, [['', 'Question', 'Answer', 'Mentions', 'Cites', 'Equiv.', 'Grounded'],
+      ...d.rows.map(x => [x.pass ? '✅' : '❌', x.question, x.answer, x.mentions ? 'yes' : x.mentionsNote, x.cites ? 'yes' : 'no',
+                          x.equivalence ?? '–', x.groundedness ?? '–'])]);
+  }));
 
 </script>
 </body>

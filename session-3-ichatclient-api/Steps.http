@@ -295,3 +295,21 @@ GET {{host}}/approval/tom/memory
 ### Step 16 · What really happened
 GET {{host}}/outbox
 
+### Step 17 (Session 13) · Score the RAG assistant on 12 test cases: local model, cloud judge (about a minute)
+POST {{host}}/eval
+Content-Type: application/json
+
+{ "lane": "local" }
+
+### Step 17 · Same test set, cloud model
+POST {{host}}/eval
+Content-Type: application/json
+
+{ "lane": "cloud" }
+
+### Step 17 · String checks only, no judge (free, a few seconds on the cloud lane)
+POST {{host}}/eval
+Content-Type: application/json
+
+{ "lane": "cloud", "judge": false }
+

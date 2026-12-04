@@ -13,57 +13,61 @@ using Microsoft.Extensions.VectorData;
 public static class Rag
 {
     public static void MapRag(this WebApplication app) =>
-        app.MapPost("/rag", async (RagRequest body, VectorStore store, IEmbeddingGenerator<string, Embedding<float>> embeddings,
-                                   IServiceProvider services, IConfiguration config) =>
+        app.MapPost("/rag", (RagRequest body, VectorStore store, IEmbeddingGenerator<string, Embedding<float>> embeddings,
+                             IServiceProvider services, IConfiguration config) => AnswerAsync(body, store, embeddings, services, config));
+
+    // Step 17 (Session 13) calls this directly to score the assistant on a test set.
+    public static async Task<RagResult> AnswerAsync(RagRequest body, VectorStore store, IEmbeddingGenerator<string, Embedding<float>> embeddings,
+                                                    IServiceProvider services, IConfiguration config)
+    {
+        var lane = body.Lane ?? "local";
+        var chat = services.GetRequiredKeyedService<IChatClient>(lane);              // step 8's two clients
+        var model = lane == "local" ? body.Model ?? config["AI:Ollama:Model"]! : config["AI:OpenAI:Model"]!;
+        var options = new ChatOptions { ModelId = model, Temperature = 0 };
+
+        // ── mode "alone": no retrieval. Whatever the model says comes from its training data (or nowhere) ──
+        if (body.Mode == "alone")
         {
-            var lane = body.Lane ?? "local";
-            var chat = services.GetRequiredKeyedService<IChatClient>(lane);              // step 8's two clients
-            var model = lane == "local" ? body.Model ?? config["AI:Ollama:Model"]! : config["AI:OpenAI:Model"]!;
-            var options = new ChatOptions { ModelId = model, Temperature = 0 };
+            List<ChatMessage> plain = [new(ChatRole.System, AloneRules), new(ChatRole.User, body.Question)];
+            var clock0 = Stopwatch.StartNew();
+            var reply0 = await chat.GetResponseAsync(plain, options);
+            return new RagResult(body.Question, "alone", model, reply0.Text, [], [], true, 0, clock0.ElapsedMilliseconds,
+                                 reply0.Usage?.InputTokenCount ?? 0, reply0.Usage?.OutputTokenCount ?? 0, Show(plain));
+        }
 
-            // ── mode "alone": no retrieval. Whatever the model says comes from its training data (or nowhere) ──
-            if (body.Mode == "alone")
-            {
-                List<ChatMessage> plain = [new(ChatRole.System, AloneRules), new(ChatRole.User, body.Question)];
-                var clock0 = Stopwatch.StartNew();
-                var reply0 = await chat.GetResponseAsync(plain, options);
-                return new RagResult(body.Question, "alone", model, reply0.Text, [], [], true, 0, clock0.ElapsedMilliseconds,
-                                     reply0.Usage?.InputTokenCount ?? 0, reply0.Usage?.OutputTokenCount ?? 0, Show(plain));
-            }
+        // ── 1 · RETRIEVE: exactly what /search does ──
+        var clock = Stopwatch.StartNew();
+        var collection = store.GetCollection<int, HelpArticle>("help_articles");
+        await VectorSearch.StoreOnce(collection, embeddings, config["AI:Embeddings:DocumentPrefix"]);
+        var queryVector = await embeddings.GenerateVectorAsync(body.Question);
+        List<VectorHit> found = [];
+        await foreach (var hit in collection.SearchAsync(queryVector, top: 3))
+            found.Add(new(hit.Record.Id, hit.Record.Title, hit.Record.Text, Math.Round(hit.Score ?? 0, 3)));
+        var retrieveMs = clock.ElapsedMilliseconds;
 
-            // ── 1 · RETRIEVE: exactly what /search does ──
-            var clock = Stopwatch.StartNew();
-            var collection = store.GetCollection<int, HelpArticle>("help_articles");
-            await VectorSearch.StoreOnce(collection, embeddings, config["AI:Embeddings:DocumentPrefix"]);
-            var queryVector = await embeddings.GenerateVectorAsync(body.Question);
-            List<VectorHit> found = [];
-            await foreach (var hit in collection.SearchAsync(queryVector, top: 3))
-                found.Add(new(hit.Record.Id, hit.Record.Title, hit.Record.Text, Math.Round(hit.Score ?? 0, 3)));
-            var retrieveMs = clock.ElapsedMilliseconds;
+        // ── 2 · FILTER: vector search always returns 3 rows, even for nonsense. The cut-off is our "no match" ──
+        var minScore = body.MinScore ?? config.GetValue<double>("Rag:MinScore");
+        var used = found.Where(h => h.Score >= minScore).ToList();
+        var dropped = found.Except(used).ToList();
+        if (used.Count == 0)
+            return new RagResult(body.Question, "rag", model, NotFound, used, dropped, false, retrieveMs, 0, 0, 0, "");
 
-            // ── 2 · FILTER: vector search always returns 3 rows, even for nonsense. The cut-off is our "no match" ──
-            var minScore = body.MinScore ?? config.GetValue<double>("Rag:MinScore");
-            var used = found.Where(h => h.Score >= minScore).ToList();
-            var dropped = found.Except(used).ToList();
-            if (used.Count == 0)
-                return new RagResult(body.Question, "rag", model, NotFound, used, dropped, false, retrieveMs, 0, 0, 0, "");
+        // ── 3 · AUGMENT: the articles go INTO the prompt. The model never sees the database ──
+        var context = new StringBuilder();
+        foreach (var a in used)
+            context.AppendLine($"[{a.Id}] {a.Title}: {a.Text}");
+        List<ChatMessage> messages =
+        [
+            new(ChatRole.System, RagRules),
+            new(ChatRole.User, $"Help-centre articles:\n{context}\nCustomer question: {body.Question}"),
+        ];
 
-            // ── 3 · AUGMENT: the articles go INTO the prompt. The model never sees the database ──
-            var context = new StringBuilder();
-            foreach (var a in used)
-                context.AppendLine($"[{a.Id}] {a.Title}: {a.Text}");
-            List<ChatMessage> messages =
-            [
-                new(ChatRole.System, RagRules),
-                new(ChatRole.User, $"Help-centre articles:\n{context}\nCustomer question: {body.Question}"),
-            ];
-
-            // ── 4 · GENERATE: an ordinary chat call, like step 3 ──
-            clock.Restart();
-            var reply = await chat.GetResponseAsync(messages, options);
-            return new RagResult(body.Question, "rag", model, reply.Text, used, dropped, true, retrieveMs, clock.ElapsedMilliseconds,
-                                 reply.Usage?.InputTokenCount ?? 0, reply.Usage?.OutputTokenCount ?? 0, Show(messages));
-        });
+        // ── 4 · GENERATE: an ordinary chat call, like step 3 ──
+        clock.Restart();
+        var reply = await chat.GetResponseAsync(messages, options);
+        return new RagResult(body.Question, "rag", model, reply.Text, used, dropped, true, retrieveMs, clock.ElapsedMilliseconds,
+                             reply.Usage?.InputTokenCount ?? 0, reply.Usage?.OutputTokenCount ?? 0, Show(messages));
+    }
 
     // The rules that make it "grounded": only these articles, cite them, admit when they don't say.
     const string RagRules = """
