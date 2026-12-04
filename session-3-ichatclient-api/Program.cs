@@ -3,7 +3,7 @@
 //   Rider: run "support API · appsettings.json" (the file picks OpenAI or Ollama), then open Steps.http
 //   and click ▶ next to each step, or use the tabs on the support-desk page at http://localhost:5080
 // This file is the table of contents: what gets registered, then one line per step.
-// Each step's code is in its own folder under Steps/ (01-Ask … 15-WriterReviewer). Helpers/ is plumbing.
+// Each step's code is in its own folder under Steps/ (01-Ask … 16-HumanApproval). Helpers/ is plumbing.
 using Microsoft.Extensions.AI;
 
 Env.Load();
@@ -67,5 +67,6 @@ app.MapMcpChat();         // step 13  POST /mcp-chat         Steps/13-McpTools
 // ── Milestone 4 · Session 10: agents ──
 app.MapAgent();          // step 14  POST /agent            Steps/14-Agent
 app.MapWriterReviewer();  // step 15  POST /review-reply      Steps/15-WriterReviewer
+app.MapApproval();        // step 16  POST /approval, /approval/{id}/decide   Steps/16-HumanApproval
 
 app.Run();
