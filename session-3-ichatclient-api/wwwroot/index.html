@@ -67,6 +67,35 @@
   table.cases td { border-top: 1px solid var(--line); padding: 5px 4px; vertical-align: top; }
   table.cases td.ms { font-family: var(--mono); color: var(--muted); text-align: right; white-space: nowrap; }
   .pass { color: var(--good); font-weight: 700; } .fail { color: var(--bad); font-weight: 700; }
+  /* Step 11: one row per mode, one card per round trip */
+  .t-rows { display: grid; gap: 18px; margin-top: 16px; }
+  .t-row { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .t-row > h3 { margin: 0; padding: 10px 16px; font-size: 1rem; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .t-row > h3 small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+  .t-row .out { border: 0; border-radius: 0; margin: 0; padding: 16px; white-space: normal; }
+  .t-answer { margin: 0; padding: 10px 14px; font-size: 1.05rem; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 6px; }
+  .t-answer.empty { font-style: italic; color: var(--muted); background: var(--bg); border-left-color: var(--line); }
+  .t-stats { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+  .t-stat { font: .75rem var(--mono); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .t-round { border: 1px solid var(--line); border-radius: 8px; margin-top: 14px; }
+  .t-round > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; list-style: none; }
+  .t-round > summary::-webkit-details-marker { display: none; }
+  .t-round > summary::before { content: "▸"; color: var(--muted); width: 1em; }
+  .t-round[open] > summary::before { content: "▾"; }
+  .t-badge { font: 600 .72rem var(--mono); padding: 2px 9px; border-radius: 999px; background: var(--bg); color: var(--muted); }
+  .t-badge.call { background: var(--accent-soft); color: var(--ink); }
+  .t-badge.stop { background: var(--good-soft); color: var(--good); }
+  .t-step { display: grid; grid-template-columns: 170px 1fr; gap: 14px; padding: 12px 14px; border-top: 1px solid var(--line); }
+  .t-step h4 { margin: 2px 0 0; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .t-step h4 b { display: block; font-size: 1.1rem; color: var(--accent); }
+  .t-list { display: grid; gap: 6px; min-width: 0; }
+  .t-msg { font: .82rem/1.5 var(--mono); padding: 7px 10px; border-radius: 6px; background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .t-role { display: inline-block; min-width: 68px; font-weight: 700; }
+  .t-kind { color: var(--accent); font-weight: 600; }
+  .t-json { margin: 0; font: .78rem/1.55 var(--mono); background: #0E1320; color: #C9D1E3; padding: 12px 14px; border-radius: 6px; max-height: 360px; overflow: auto; white-space: pre; }
+  .t-json mark { background: #3A2E12; color: #F2B233; border-radius: 3px; padding: 0 2px; }
+  .t-next { margin: 4px 0 0; font-size: .9rem; font-weight: 600; }
+  @media (max-width: 700px) { .t-step { grid-template-columns: 1fr; gap: 6px; } }
 </style>
 </head>
 <body>
@@ -280,10 +309,10 @@
       </select>
       <button class="go" id="s11go">Run all three</button>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
-      <div class="lane"><h3>🙊 No tools · it can only talk</h3><div class="out" id="s11none"></div></div>
-      <div class="lane"><h3>✋ Tools offered · the model's request</h3><div class="out" id="s11request"></div></div>
-      <div class="lane"><h3>🔁 Full loop · UseFunctionInvocation()</h3><div class="out" id="s11auto"></div></div>
+    <div class="t-rows">
+      <div class="t-row"><h3>1 · 🙊 No tools <small>it can only talk</small></h3><div class="out" id="s11none"></div></div>
+      <div class="t-row"><h3>2 · ✋ Tools offered <small>we show the model's request, nothing runs it</small></h3><div class="out" id="s11request"></div></div>
+      <div class="t-row"><h3>3 · 🔁 Full loop <small>UseFunctionInvocation() runs the tool and asks again</small></h3><div class="out" id="s11auto"></div></div>
     </div>
   </section>
 </main>
@@ -682,46 +711,73 @@
   }));
 
   // ── Step 11 · tools: the same question with no tools, tools offered, and the full loop ──
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  // "assistant: FunctionCallContent name=… " → a role label + the content type in colour + the rest
+  function msgLine(s) {
+    const div = el('div', 't-msg');
+    const i = s.indexOf(': ');
+    const role = i > 0 ? s.slice(0, i) : '';
+    const rest = i > 0 ? s.slice(i + 2) : s;
+    const m = rest.match(/^(\w+Content)\s?([\s\S]*)$/);
+    div.append(el('span', 't-role', role), m ? el('span', 't-kind', m[1]) : '', ' ' + (m ? m[2] : rest));
+    return div;
+  }
+
+  // The raw JSON, with the lines that matter for tool calling highlighted
+  function jsonBlock(text) {
+    const pre = el('pre', 't-json');
+    const key = /"(finish_reason|tool_calls|name|arguments|content|role)"/;
+    for (const line of text.split('\n')) {
+      if (key.test(line) && !/"content": null|"annotations"/.test(line)) pre.append(el('mark', '', line));
+      else pre.append(line);
+      pre.append('\n');
+    }
+    return pre;
+  }
+
+  function step(n, title, ...body) {
+    const row = el('div', 't-step');
+    const h = el('h4'); h.append(el('b', '', n), title);
+    const list = el('div', 't-list'); list.append(...body);
+    row.append(h, list);
+    return row;
+  }
+
   function toolsBox(box, d) {
     box.className = 'out';
     box.innerHTML = '';
-    const answer = document.createElement('p');
-    answer.textContent = d.answer || '(no text: the model only sent back a tool request)';
-    const meta = document.createElement('p');
-    meta.className = 'hint';
-    meta.textContent = `${d.model} · ${d.modelCalls} model call(s) · ${d.inputTokens} in + ${d.outputTokens} out tokens · ${d.ms} ms`;
-    box.append(answer, meta);
-    const rows = [...d.modelAskedFor.map(a => ['asked', a]), ...d.toolsRun.map(t => ['ran', `${t.tool}(${t.arguments}) → ${t.result}`])];
-    if (rows.length) {
-      const table = document.createElement('table');
-      table.className = 'cases';
-      for (const [kind, text] of rows) {
-        const tr = table.insertRow();
-        tr.insertCell().textContent = kind === 'asked' ? '✋ model asked' : '⚙️ C# ran';
-        tr.insertCell().textContent = text;
-      }
-      box.append(table);
-    }
-    // Every round trip, opened up: what we sent → the raw JSON the model sent back → how MEAI read it.
+    box.append(el('p', 't-answer' + (d.answer ? '' : ' empty'), d.answer || 'No text. The model only sent back a tool request.'));
+    const stats = el('div', 't-stats');
+    for (const s of [d.model, `${d.modelCalls} model call${d.modelCalls === 1 ? '' : 's'}`, `${d.inputTokens} in + ${d.outputTokens} out tokens`, `${d.ms} ms`])
+      stats.append(el('span', 't-stat', s));
+    box.append(stats);
+
+    // One card per round trip: what we sent → the raw JSON that came back → how MEAI read it → what C# ran
+    let ran = 0;
     for (const r of d.rounds ?? []) {
-      const det = document.createElement('details');
-      const sum = document.createElement('summary');
-      sum.textContent = `🔎 Round ${r.n}: sent ${r.sent.length} message(s)` +
-        (r.toolsOffered.length ? ` + ${r.toolsOffered.length} tool descriptions` : '') + ` · finish reason: ${r.finishReason ?? '?'}`;
-      const block = (title, text) => {
-        const h = document.createElement('p'); h.className = 'hint'; h.textContent = title;
-        const pre = document.createElement('pre'); pre.textContent = text;
-        pre.style.cssText = 'white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto;font-size:12px';
-        det.append(h, pre);
-      };
+      const calls = r.readAs.filter(x => x.includes('FunctionCallContent')).length;
+      const det = el('details', 't-round');
+      det.open = d.mode !== 'none';
+      const sum = el('summary');
+      sum.append(`Round ${r.n}`, el('span', 't-badge', `${r.sent.length} messages sent`));
+      if (r.toolsOffered.length) sum.append(el('span', 't-badge', `${r.toolsOffered.length} tools offered`));
+      sum.append(el('span', 't-badge ' + (r.finishReason === 'tool_calls' ? 'call' : 'stop'), `finish_reason: ${r.finishReason ?? '?'}`));
       det.append(sum);
-      block('1 · What we sent (as Microsoft.Extensions.AI messages)', r.sent.join('\n'));
-      block('2 · What came back: the provider\'s raw JSON', r.rawReply);
-      block('3 · How Microsoft.Extensions.AI read it', r.readAs.join('\n') +
-        (r.readAs.some(x => x.includes('FunctionCallContent'))
-          ? (d.mode === 'auto' ? '\n→ a FunctionCallContent: UseFunctionInvocation() runs that C# method and starts the next round'
-                               : '\n→ a FunctionCallContent, but nothing runs it in this mode: the request is the answer')
-          : '\n→ only text: this is the final answer'));
+
+      const sent = r.sent.map(msgLine);
+      if (r.toolsOffered.length) sent.push(el('div', 'hint', `+ the descriptions of ${r.toolsOffered.join(' and ')} (name, what it does, JSON schema of its arguments)`));
+      det.append(step('1', 'We sent', ...sent));
+      det.append(step('2', 'Model replied (raw JSON)', jsonBlock(r.rawReply)));
+      const next = calls
+        ? (d.mode === 'auto' ? '→ A tool request. UseFunctionInvocation() runs the C# method and starts the next round.'
+                             : '→ A tool request. Nothing runs it in this mode, so the request is the whole reply.')
+        : '→ Plain text. This is the final answer.';
+      det.append(step('3', 'MEAI read it as', ...r.readAs.map(msgLine), el('p', 't-next', next)));
+      if (calls && d.mode === 'auto') {
+        const runs = d.toolsRun.slice(ran, ran + calls); ran += calls;
+        det.append(step('4', 'C# ran', ...runs.map(t => el('div', 't-msg', `${t.tool}(${t.arguments})\n→ ${t.result}`))));
+      }
       box.append(det);
     }
   }
