@@ -317,15 +317,17 @@
     </div>
   </section>
   <section id="s12">
-    <h2>Step 12 · Look inside an MCP server <span class="endpoint">GET /mcp/{server}</span></h2>
-    <p class="what">No model here. We are the MCP client: connect to a server, read its menu of tools, then call one ourselves. The first connect starts the server with npx (10–30 s).</p>
+    <h2>Step 12 · Use an MCP server yourself <span class="endpoint">POST /mcp/notion/page</span></h2>
+    <p class="what">No model here. We are the MCP client: our API starts Notion's MCP server with npx and calls two of its tools for us. The first click starts the server (10–30 s).</p>
+    <div hidden><!-- hidden for now: list the server's tools (GET /mcp/{server}) -->
     <h3>1 · Connect and list the tools</h3>
     <div class="row">
       <select id="s12server"><option value="notion">notion · Notion's own MCP server (your pages)</option></select>
       <button class="go" id="s12go">Connect and list</button>
     </div>
     <div class="out" id="s12out"></div>
-    <h3>2 · Write a page into your Notion <span class="endpoint">POST /mcp/notion/page</span></h3>
+    </div>
+    <h3>Write a page into your Notion</h3>
     <p class="hint">Needs NOTION_TOKEN and one page shared with your integration (README, "Notion setup"). The new page appears inside that page.</p>
     <input type="text" id="s12title" value="Ticket 1003 · refund question">
     <textarea id="s12text" rows="3" style="margin-top:8px">Priya's order 1003 (Pad thai, Thai Garden) was cancelled by the restaurant at 18:05.
