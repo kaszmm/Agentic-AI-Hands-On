@@ -318,21 +318,29 @@
   </section>
   <section id="s12">
     <h2>Step 12 · Look inside an MCP server <span class="endpoint">GET /mcp/{server}</span></h2>
-    <p class="what">No model here. This is what any MCP client sees: who the server is, and its tools, resources and prompts. The first load starts the server with npx (10–30 s).</p>
+    <p class="what">No model here. We are the MCP client: connect to a server, read its menu of tools, then call one ourselves. The first connect starts the server with npx (10–30 s).</p>
+    <h3>1 · Connect and list the tools</h3>
     <div class="row">
-      <select id="s12server"><option value="files">files · official filesystem server (mcp-files/ only)</option><option value="everything">everything · official test server</option></select>
+      <select id="s12server"><option value="notion">notion · Notion's own MCP server (your pages)</option><option value="everything">everything · official test server</option></select>
       <button class="go" id="s12go">Connect and list</button>
     </div>
     <div class="out" id="s12out"></div>
-    <h3>Call a tool yourself</h3>
+    <h3>2 · Write a page into your Notion <span class="endpoint">POST /mcp/notion/page</span></h3>
+    <p class="hint">Needs NOTION_TOKEN and one page shared with your integration (README, "Notion setup"). The new page appears inside that page.</p>
+    <input type="text" id="s12title" value="Ticket 1003 · refund question">
+    <textarea id="s12text" rows="3" style="margin-top:8px">Priya's order 1003 (Pad thai, Thai Garden) was cancelled by the restaurant at 18:05.
+The refund of 14.50 has started and reaches her card in 3 to 5 working days.</textarea>
+    <div class="row"><button class="go" id="s12page">Create the page</button></div>
+    <div class="out" id="s12pageout"></div>
+    <h3>3 · Call any tool yourself <span class="endpoint">POST /mcp/{server}/call</span></h3>
     <div class="row">
-      <input type="text" id="s12tool" value="read_text_file" style="width:200px">
-      <input type="text" id="s12args" value='{"path":"menus/thai-garden.md"}' style="flex:1">
+      <input type="text" id="s12tool" value="API-get-self" style="width:220px">
+      <input type="text" id="s12args" value='{}' style="flex:1">
       <button class="go" id="s12call">Call</button>
     </div>
     <div class="row">
-      <button data-fill="s12args" data-text='{"path":"menus"}'>list_directory: menus</button>
-      <button data-fill="s12args" data-text='{"path":"C:/Windows/win.ini"}'>outside the folder</button>
+      <button data-fill="s12args" data-text='{}'>API-get-self: who am I? (notion)</button>
+      <button data-fill="s12args" data-text='{"query":""}'>API-post-search: what can I see? (notion)</button>
       <button data-fill="s12args" data-text='{"a":14.5,"b":5}'>get-sum (everything)</button>
     </div>
     <div class="out" id="s12callout"></div>
@@ -846,6 +854,19 @@
     if (!r.ok) return showError($('s12callout'), r.data.error ?? `HTTP ${r.status}`);
     const box = $('s12callout'); box.className = 'out'; box.innerHTML = '';
     para(box, r.data.result); para(box, `${r.data.isError ? '❌ isError: true' : '✅ ok'} · ${r.data.ms} ms`, true);
+  }));
+
+  // The Notion demo: our endpoint makes two MCP tool calls; we show both, with the exact arguments sent
+  $('s12page').addEventListener('click', () => run($('s12page'), $('s12pageout'), async () => {
+    const r = await post('/mcp/notion/page', { title: $('s12title').value, text: $('s12text').value });
+    const d = r.data, box = $('s12pageout');
+    if (!d.steps) return showError(box, d.error ?? `HTTP ${r.status}`);
+    box.className = 'out' + (d.ok ? '' : ' err'); box.innerHTML = '';
+    box.append(el('p', 't-answer' + (d.ok ? '' : ' empty'), (d.ok ? '✅ ' : '❌ ') + d.message));
+    if (d.url) { const a = el('a', '', 'Open it in Notion ↗'); a.href = d.url; a.target = '_blank'; box.append(el('p'), a); }
+    d.steps.forEach((s, i) => box.append(
+      step(String(i + 1), `tools/call · ${s.tool}`, el('div', 'hint', 'arguments we sent'), jsonBlock(JSON.stringify(JSON.parse(s.arguments), null, 2)),
+           el('div', 'hint', s.failed ? 'Notion answered with an error' : 'Notion answered (shortened)'), el('div', 't-msg', s.result))));
   }));
 
 

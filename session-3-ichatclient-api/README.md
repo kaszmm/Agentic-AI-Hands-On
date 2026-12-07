@@ -40,8 +40,7 @@ Key: `OPENAI_API_KEY` in the `.env` file at the repo root (copy `.env.example`; 
 | ★ `Steps/09-VectorSearch/` | step 9 (Session 5): `HelpCentre.cs` (the 10 articles) and `VectorSearch.cs` (`/embed`, `/similarity`, `/search`) |
 | ★ `Steps/10-Rag/` | step 10 (Session 6): `Rag.cs`, `POST /rag`, retrieve → filter (cut-off) → augment → generate |
 | ★ `Steps/11-Tools/` | step 11 (Session 7): `SupportTools.cs` (two C# methods as tools) and `Tools.cs` (`POST /tools` in three modes) |
-| ★ `Steps/12-McpExplore/` | step 12 (Session 8): `McpServers.cs` (starts each MCP server in `appsettings.json` once, env allow-list) and `Explore.cs` (`/mcp/{server}` list, `/call`, `/read`: no model) |
-| `mcp-files/` | the only folder the MCP filesystem server may see: three restaurant menus, and `notes/` for files the model writes in step 13 |
+| ★ `Steps/12-McpExplore/` | step 12 (Session 8): `McpServers.cs` (starts each MCP server in `appsettings.json` once, env allow-list) and `Explore.cs` (`/mcp/{server}` list, `/call`, `/read`: no model), `NotionPage.cs` (`/mcp/notion/page`: a page in your Notion via two MCP tool calls) |
 | `Steps.http` | the requests for every step |
 | `wwwroot/index.html` | the support-desk page: one tab per step (plain HTML + JS, no framework) |
 | `Helpers/` | plumbing: request/response records, enums as words in JSON, friendly errors |
@@ -62,7 +61,7 @@ Key: `OPENAI_API_KEY` in the `.env` file at the repo root (copy `.env.example`; 
 | 9 *(Session 5)* | `POST /embed` · `/similarity` · `/search` | ★ `HelpCentre.cs` + `VectorSearch.cs`: an `IEmbeddingGenerator` (nomic-embed-text on Ollama, or OpenAI) and a `VectorStore` (in-memory or Postgres + pgvector, set by `VectorStore:Provider`). 9A shows a sentence as 768 numbers, 9B scores two sentences, 9C stores 10 help-centre articles once and searches them, next to a keyword search |
 | 10 *(Session 6)* | `POST /rag` | ★ `Rag.cs`: RAG on step 9's store. Retrieves the top 3 articles, drops those under `Rag:MinScore` (0.5; none left = "couldn't find this", no model call), pastes the rest into the prompt with rules (only these articles, cite [n], say "I don't know"), and answers with the `local` or `cloud` client. Tab 10 shows the model alone vs RAG side by side, the sources with scores and the exact prompt |
 | 11 *(Session 7)* | `POST /tools` | ★ `Steps/11-Tools/`: two C# methods become tools with `AIFunctionFactory.Create`: `GetOrderStatus` (a stub with 4 orders, 1001–1004) and `SearchHelpCentre` (step 9's search). `mode: "none"` gives no tools, `"request"` offers them but runs nothing (you see the model's request: a name + JSON arguments), `"auto"` adds `UseFunctionInvocation()` for the full loop. Tab 11 runs all three side by side with what the model asked for and what C# ran |
-| 12 *(Session 8)* | `GET /mcp/{server}` · `POST /mcp/{server}/call` · `/read` | ★ `Steps/12-McpExplore/`: starts two official MCP servers with `npx` (needs Node.js): `files` (filesystem, `mcp-files/` only) and `everything` (the reference test server). Lists tools, resources and prompts and calls them by hand, no model. Tab 12 |
+| 12 *(Session 8)* | `GET /mcp/{server}` · `POST /mcp/{server}/call` · `/read` | ★ `Steps/12-McpExplore/`: starts two MCP servers with `npx` (needs Node.js): `notion` (Notion's own server, your pages via `NOTION_TOKEN`) and `everything` (the reference test server). Lists tools, resources and prompts and calls them by hand, no model. `POST /mcp/notion/page` writes a page into your Notion with two tool calls. Tab 12 |
 
 **Step 8 results (2026-11-26, 16 GB laptop, no GPU).** Rulebook, AI alone / + C# priority: gpt-5.4-mini 9/10 / 10/10 · llama3.2 5/10 / 8/10 · qwen2.5:1.5b 2/10 / 5/10.
 Fraud control, AI alone / + `SafetyRules`: GPT 4/4 / 4/4 · llama3.2 3/4 / 4/4 · qwen2.5:1.5b 3/4 / 4/4 (both local models auto-refund the injection).
@@ -77,6 +76,14 @@ Storing 10 articles ~0.5 s (one embedding call); each search 40–90 ms; first c
 What still goes wrong: "my burger never showed up" retrieves Cold food (0.544) and drops Missing item (0.498), so it answers "I don't know" (at 0.45 it answers "we refund that item [2]"); "cold AND an hour late" finds both articles but mixes up which gives the €5 voucher; "charged twice" is right but without the [9] citation.
 Input tokens: 56 alone vs ~250 with 3 articles. Retrieve 40–50 ms; answer 2–9 s on CPU.
 
+**Notion setup (step 12, about 5 minutes):**
+1. Go to https://www.notion.so/profile/integrations → **New integration** → type *Internal*, pick your workspace, save. Copy the **Internal Integration Secret** (starts with `ntn_`).
+2. Put it in `NOTION_TOKEN`: a line `NOTION_TOKEN=ntn_…` in the `.env` file at the repo root, or a user environment variable. Restart the API.
+3. In Notion, create a page (for example *Agentic Sprint demo*), open **•••** → **Connections** → add your integration. That page and the pages under it are all the integration can see.
+4. Tab 12 → **Create the page**. The new page appears inside the one you shared.
+
+The token goes only to the `notion` server: `McpServers` passes the variables listed under `"Env"` for that server and nothing else.
+
 **pgvector:** `docker run -d --name pgvector -p 5432:5432 -e POSTGRES_PASSWORD=postgres pgvector/pgvector:pg17`, then set `"VectorStore": { "Provider": "Postgres" }`. Verified 2026-11-30 (pgvector 0.8.7): the same top 3 and scores as in-memory for all 8 questions; the connector creates `help_articles` (Id, Title, Text, Embedding vector(768)); the rows survive a restart and re-running upserts by key (still 10 rows).
 The connection string in `appsettings.json` is for that local container only. Needs `ollama pull nomic-embed-text` once.
 
@@ -89,7 +96,9 @@ Every reply shows `model`, `inputTokens`, `outputTokens` and `modelCallsSoFar`. 
 
 **Seeing every round trip (2026-12-04).** `Tools.cs` now puts a `RoundRecorder` (a `DelegatingChatClient`) under `UseFunctionInvocation()`, and `POST /tools` returns `rounds`: for each call to the model, the messages we sent, the provider's raw JSON reply (for OpenAI, the exact `chat.completion` body) and how MEAI read it. Tab 11 shows them as "🔎 Round n" panels. For "Where is my order 1001?" in the full loop: round 1 comes back with `finish_reason: "tool_calls"`, no content, and `"arguments": "{\"orderId\":1001}"` (a string the model wrote), which MEAI reads as `FunctionCallContent name=GetOrderStatus`. Our C# runs it, and round 2 sends the question, the request and a `FunctionResultContent` with the same `callId`, and gets `finish_reason: "stop"` with the answer. 290 then 350 prompt tokens.
 
-**Step 12 results (2026-12-03, Node 26, ModelContextProtocol 2.4.0).** The filesystem server (2.4.1) exposes 16 tools (10 read, 6 change the disk), no resources or prompts; the everything server (2.4.0) 16 tools, 8 resources, 4 prompts. First start ~17 s (npx download), later ~2.4 s; listing 42–66 ms; a tool call 1–9 ms. `C:/Windows/win.ini` → "Access denied - path outside allowed directories"; `../` paths are normalised back inside. Found while building it: the everything server's `get-env` tool returned our `OPENAI_API_KEY` (child processes inherit the environment). Fixed with `InheritEnvironmentVariables = false` + an allow-list of the variables npx needs (false alone broke npx: no PATH).
+**Step 12 results, Notion (2026-12-07, @notionhq/notion-mcp-server, Node 26).** The server reports itself as "Notion API 1.0.0" and lists 24 tools (search, pages, blocks, comments, data sources, page markdown); listing works without a token. First start ~17 s (npx download), later ~2.5 s. Without `NOTION_TOKEN`, every call returns Notion's 401 "Authorization header must use the format Bearer <token>". With a token but no shared page, `API-post-search` returns 0 results: the token alone sees nothing. After sharing one page, `POST /mcp/notion/page` created "Ticket 1003 · refund question" inside it (2.8 s including the server start); a second page from tab 12 took 4.1 s and still went under the shared page, not under the page created before it (search lists that one first; we pick the page whose parent is not in the results).
+
+**Earlier version (2026-12-03, ModelContextProtocol 2.4.0).** Step 12 first used the official filesystem server: 16 tools (10 read, 6 change the disk); a path outside its folder → "Access denied - path outside allowed directories". The everything server (2.4.0) has 16 tools, 8 resources, 4 prompts; listing 42–66 ms; a tool call 1–9 ms. Found while building it: the everything server's `get-env` tool returned our `OPENAI_API_KEY` (child processes inherit the environment). Fixed with `InheritEnvironmentVariables = false` + an allow-list of the variables npx needs (false alone broke npx: no PATH).
 
 
 ## Results (2026-11-23)

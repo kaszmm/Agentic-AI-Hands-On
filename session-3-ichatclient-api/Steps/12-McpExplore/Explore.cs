@@ -14,6 +14,7 @@ public static class Step12
     public static void MapMcpExplore(this WebApplication app)
     {
         app.MapGet("/mcp", (McpServers servers) => servers.Names);
+        app.MapNotionPage();                                                // POST /mcp/notion/page (NotionPage.cs)
 
         app.MapGet("/mcp/{server}", async (string server, McpServers servers) =>
         {

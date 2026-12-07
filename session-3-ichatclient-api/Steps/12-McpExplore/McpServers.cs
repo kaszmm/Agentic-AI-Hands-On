@@ -1,6 +1,6 @@
 // ★ Step 12 (Session 8): start an existing MCP server and keep one connection to it.
 // The servers are listed in appsettings.json ("Mcp:Servers"): a command line, nothing else.
-//   files       the official filesystem server, allowed to see ONLY the mcp-files/ folder
+//   notion      Notion's own MCP server: your Notion pages, through an integration token (NOTION_TOKEN)
 //   everything  the official test server: a bit of every MCP feature (tools, resources, prompts)
 // "stdio" transport: we start the server as a child process and talk JSON-RPC over its stdin/stdout.
 using ModelContextProtocol.Client;
@@ -37,12 +37,14 @@ public sealed class McpServers(IConfiguration config, IHostEnvironment env) : IA
             Name = name,
             Command = section["Command"]!,                                 // "npx": the server is someone else's program
             Arguments = section.GetSection("Arguments").Get<string[]>() ?? [],
-            WorkingDirectory = env.ContentRootPath,                         // so "mcp-files" means this project's folder
+            WorkingDirectory = env.ContentRootPath,
             // A child process inherits ALL our environment variables, including OPENAI_API_KEY from .env.
             // The "everything" server has a get-env tool that returns them. Measured: it showed our key.
-            // So: inherit nothing, then pass an ALLOW-list of the few variables npx needs to run.
+            // So: inherit nothing, then pass an ALLOW-list of the few variables npx needs to run,
+            // plus the secrets THIS server needs ("Env" in appsettings.json): NOTION_TOKEN goes to notion only.
             InheritEnvironmentVariables = false,
-            EnvironmentVariables = SafeVariables.ToDictionary(v => v, Environment.GetEnvironmentVariable),
+            EnvironmentVariables = SafeVariables.Concat(section.GetSection("Env").Get<string[]>() ?? [])
+                                                .ToDictionary(v => v, Environment.GetEnvironmentVariable),
         });
         return await McpClient.CreateAsync(transport);                      // starts it + the "initialize" handshake
     }

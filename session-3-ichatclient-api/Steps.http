@@ -191,23 +191,29 @@ Content-Type: application/json
 
 { "question": "Where is my order?", "mode": "auto", "lane": "local", "model": "llama3.2" }
 
-### Step 12 (Session 8) · Start the filesystem MCP server and list its tools (first call ~10–30 s: npx downloads it)
-GET {{host}}/mcp/files
+### Step 12 (Session 8) · Start Notion's MCP server and list its tools (first call ~10–30 s: npx downloads it). No token needed to list
+GET {{host}}/mcp/notion
 
 ### Step 12 · The official test server: tools, resources AND prompts
 GET {{host}}/mcp/everything
 
-### Step 12 · Call a tool yourself, no model: read a menu
-POST {{host}}/mcp/files/call
+### Step 12 · Call a tool yourself, no model: who is our token? (needs NOTION_TOKEN)
+POST {{host}}/mcp/notion/call
 Content-Type: application/json
 
-{ "tool": "read_text_file", "arguments": { "path": "menus/thai-garden.md" } }
+{ "tool": "API-get-self", "arguments": {} }
 
-### Step 12 · The server's own boundary: a path outside mcp-files/ is refused
-POST {{host}}/mcp/files/call
+### Step 12 · What can our integration see? Only the pages you shared with it
+POST {{host}}/mcp/notion/call
 Content-Type: application/json
 
-{ "tool": "read_text_file", "arguments": { "path": "C:/Windows/win.ini" } }
+{ "tool": "API-post-search", "arguments": { "query": "" } }
+
+### Step 12 · Write a page into your Notion: two tool calls (search, then create), the response shows both
+POST {{host}}/mcp/notion/page
+Content-Type: application/json
+
+{ "title": "Ticket 1003 · refund question", "text": "Priya's order 1003 was cancelled by the restaurant at 18:05.\nThe refund of 14.50 has started: 3 to 5 working days." }
 
 ### Step 12 · Read a resource (the everything server has 8)
 POST {{host}}/mcp/everything/read
