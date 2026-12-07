@@ -321,7 +321,7 @@
     <p class="what">No model here. We are the MCP client: connect to a server, read its menu of tools, then call one ourselves. The first connect starts the server with npx (10–30 s).</p>
     <h3>1 · Connect and list the tools</h3>
     <div class="row">
-      <select id="s12server"><option value="notion">notion · Notion's own MCP server (your pages)</option><option value="everything">everything · official test server</option></select>
+      <select id="s12server"><option value="notion">notion · Notion's own MCP server (your pages)</option></select>
       <button class="go" id="s12go">Connect and list</button>
     </div>
     <div class="out" id="s12out"></div>
@@ -341,7 +341,6 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
     <div class="row">
       <button data-fill="s12args" data-text='{}'>API-get-self: who am I? (notion)</button>
       <button data-fill="s12args" data-text='{"query":""}'>API-post-search: what can I see? (notion)</button>
-      <button data-fill="s12args" data-text='{"a":14.5,"b":5}'>get-sum (everything)</button>
     </div>
     <div class="out" id="s12callout"></div>
   </section>

@@ -194,9 +194,6 @@ Content-Type: application/json
 ### Step 12 (Session 8) · Start Notion's MCP server and list its tools (first call ~10–30 s: npx downloads it). No token needed to list
 GET {{host}}/mcp/notion
 
-### Step 12 · The official test server: tools, resources AND prompts
-GET {{host}}/mcp/everything
-
 ### Step 12 · Call a tool yourself, no model: who is our token? (needs NOTION_TOKEN)
 POST {{host}}/mcp/notion/call
 Content-Type: application/json
@@ -214,10 +211,4 @@ POST {{host}}/mcp/notion/page
 Content-Type: application/json
 
 { "title": "Ticket 1003 · refund question", "text": "Priya's order 1003 was cancelled by the restaurant at 18:05.\nThe refund of 14.50 has started: 3 to 5 working days." }
-
-### Step 12 · Read a resource (the everything server has 8)
-POST {{host}}/mcp/everything/read
-Content-Type: application/json
-
-{ "uri": "demo://resource/static/document/features.md" }
 
