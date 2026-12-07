@@ -56,6 +56,6 @@ app.MapRag();            // step 10  POST /rag              Steps/10-Rag
 app.MapTools();          // step 11  POST /tools            Steps/11-Tools
 
 // ── Milestone 3 · Sessions 8–9: MCP ──
-app.MapMcpExplore();     // step 12  GET /mcp/{server}, POST /mcp/{server}/call   Steps/12-McpExplore
+app.MapNotionPage();     // step 12  POST /mcp/notion/page  Steps/12-McpExplore
 
 app.Run();

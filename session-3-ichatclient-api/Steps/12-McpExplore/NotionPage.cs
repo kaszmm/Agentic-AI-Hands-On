@@ -1,6 +1,6 @@
 // ★ Step 12 (Session 8): write a page into YOUR Notion, through Notion's MCP server. Still no model.
 //   POST /mcp/notion/page   { title, text }
-// Two ordinary MCP tool calls, the same "tools/call" message as POST /mcp/{server}/call:
+// Two ordinary MCP tool calls ("tools/call" messages), through the connection McpServers.cs keeps open:
 //   1 API-post-search   which pages may we see? Only the ones you shared with the integration
 //   2 API-post-page     a new page under that page: your title, one paragraph per line of text
 // Setup (once): notion.so/my-integrations → New integration → copy the token into NOTION_TOKEN,
@@ -8,6 +8,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
 
 public static class Step12Notion
 {
@@ -55,7 +56,7 @@ public static class Step12Notion
     {
         var args = arguments.ToDictionary(a => a.Key, a => (object?)JsonSerializer.Deserialize<JsonElement>(a.Value!.ToJsonString()));
         var result = await notion.CallToolAsync(tool, args);                // the JSON-RPC "tools/call" message
-        var text = Step12.Text(result.Content);
+        var text = Text(result.Content);
         var json = TryParse(text);
         var failed = result.IsError == true || (string?)json?["object"] == "error";
         steps.Add(new(tool, arguments.ToJsonString(Readable), failed ? text : Cut(text, 600), failed));
@@ -70,6 +71,10 @@ public static class Step12Notion
             : "Notion refused the call: see the step below.";
         return Results.BadRequest(new NotionPageResult(false, message, null, steps));
     }
+
+    // A tool's reply is a list of content blocks (text, images…). Notion puts its API's JSON in one text block.
+    static string Text(IEnumerable<ContentBlock> blocks) =>
+        string.Join("\n", blocks.Select(b => b is TextContentBlock t ? t.Text : $"[{b.Type}]"));
 
     static JsonArray RichText(string text) => [new JsonObject { ["text"] = new JsonObject { ["content"] = text } }];
 
