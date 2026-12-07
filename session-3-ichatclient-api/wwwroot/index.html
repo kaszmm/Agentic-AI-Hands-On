@@ -332,17 +332,6 @@
 The refund of 14.50 has started and reaches her card in 3 to 5 working days.</textarea>
     <div class="row"><button class="go" id="s12page">Create the page</button></div>
     <div class="out" id="s12pageout"></div>
-    <h3>3 · Call any tool yourself <span class="endpoint">POST /mcp/{server}/call</span></h3>
-    <div class="row">
-      <input type="text" id="s12tool" value="API-get-self" style="width:220px">
-      <input type="text" id="s12args" value='{}' style="flex:1">
-      <button class="go" id="s12call">Call</button>
-    </div>
-    <div class="row">
-      <button data-fill="s12args" data-text='{}'>API-get-self: who am I? (notion)</button>
-      <button data-fill="s12args" data-text='{"query":""}'>API-post-search: what can I see? (notion)</button>
-    </div>
-    <div class="out" id="s12callout"></div>
   </section>
 </main>
 
@@ -845,14 +834,6 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
     para(box, `🔧 ${d.tools.length} tools`); logTable(box, d.tools.map(t => [t.name, t.description ?? '']));
     para(box, `📄 ${d.resources.length} resources`); logTable(box, d.resources.map(x => [x.uri, x.description ?? x.name]));
     para(box, `💬 ${d.prompts.length} prompts`); logTable(box, d.prompts.map(x => [x.name, x.description ?? '']));
-  }));
-
-  $('s12call').addEventListener('click', () => run($('s12call'), $('s12callout'), async () => {
-    let args; try { args = JSON.parse($('s12args').value || '{}'); } catch { return showError($('s12callout'), 'Arguments must be JSON'); }
-    const r = await post(`/mcp/${$('s12server').value}/call`, { tool: $('s12tool').value, arguments: args });
-    if (!r.ok) return showError($('s12callout'), r.data.error ?? `HTTP ${r.status}`);
-    const box = $('s12callout'); box.className = 'out'; box.innerHTML = '';
-    para(box, r.data.result); para(box, `${r.data.isError ? '❌ isError: true' : '✅ ok'} · ${r.data.ms} ms`, true);
   }));
 
   // The Notion demo: our endpoint makes two MCP tool calls; we show both, with the exact arguments sent
