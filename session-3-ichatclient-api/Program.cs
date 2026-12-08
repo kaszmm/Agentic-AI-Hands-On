@@ -3,7 +3,7 @@
 //   Rider: run "support API · appsettings.json" (the file picks OpenAI or Ollama), then open Steps.http
 //   and click ▶ next to each step, or use the tabs on the support-desk page at http://localhost:5080
 // This file is the table of contents: what gets registered, then one line per step.
-// Each step's code is in its own folder under Steps/ (01-Ask … 11-Tools). Helpers/ is plumbing.
+// Each step's code is in its own folder under Steps/ (01-Ask … 12-McpExplore). Helpers/ is plumbing.
 using Microsoft.Extensions.AI;
 
 Env.Load();
@@ -32,6 +32,9 @@ builder.Services.AddKeyedChatClient("local", sp => AiProvider.Create(builder.Con
 // ── Step 9 (Session 5) · an embedding model + a vector store for the help centre ──
 builder.AddHelpCentreSearch();
 
+// ── Step 12 (Session 8) · MCP servers from appsettings.json, started once and reused ──
+builder.Services.AddSingleton<McpServers>();
+
 var app = builder.Build();
 app.UseDemoPlumbing();
 
@@ -51,5 +54,8 @@ app.MapRag();            // step 10  POST /rag              Steps/10-Rag
 
 // ── Milestone 3 · Session 7: tools ──
 app.MapTools();          // step 11  POST /tools            Steps/11-Tools
+
+// ── Milestone 3 · Sessions 8–9: MCP ──
+app.MapNotionPage();     // step 12  POST /mcp/notion/page  Steps/12-McpExplore
 
 app.Run();

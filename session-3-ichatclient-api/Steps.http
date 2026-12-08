@@ -191,3 +191,10 @@ Content-Type: application/json
 
 { "question": "Where is my order?", "mode": "auto", "lane": "local", "model": "llama3.2" }
 
+### Step 12 (Session 8) · Write a page into your Notion: two MCP tool calls (search, then create), the response shows both
+### (first call ~10–30 s: npx downloads Notion's MCP server). Needs NOTION_TOKEN and one page shared with the integration
+POST {{host}}/mcp/notion/page
+Content-Type: application/json
+
+{ "title": "Ticket 1003 · refund question", "text": "Priya's order 1003 was cancelled by the restaurant at 18:05.\nThe refund of 14.50 has started: 3 to 5 working days." }
+

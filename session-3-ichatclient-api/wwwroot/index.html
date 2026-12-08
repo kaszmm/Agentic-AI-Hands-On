@@ -117,6 +117,7 @@
   <button data-tab="s9">9 · Help-centre search</button>
   <button data-tab="s10">10 · Ask (RAG)</button>
   <button data-tab="s11">11 · Tools</button>
+  <button data-tab="s12">12 · MCP server</button>
 </nav>
 
 <main>
@@ -315,6 +316,17 @@
       <div class="t-row"><h3>3 · 🔁 Full loop <small>UseFunctionInvocation() runs the tool and asks again</small></h3><div class="out" id="s11auto"></div></div>
     </div>
   </section>
+  <section id="s12">
+    <h2>Step 12 · Use an MCP server yourself <span class="endpoint">POST /mcp/notion/page</span></h2>
+    <p class="what">No model here. We are the MCP client: our API starts Notion's MCP server with npx and calls two of its tools for us. The first click starts the server (10–30 s).</p>
+    <h3>Write a page into your Notion</h3>
+    <p class="hint">Needs NOTION_TOKEN and one page shared with your integration (README, "Notion setup"). The new page appears inside that page.</p>
+    <input type="text" id="s12title" value="Ticket 1003 · refund question">
+    <textarea id="s12text" rows="3" style="margin-top:8px">Priya's order 1003 (Pad thai, Thai Garden) was cancelled by the restaurant at 18:05.
+The refund of 14.50 has started and reaches her card in 3 to 5 working days.</textarea>
+    <div class="row"><button class="go" id="s12page">Create the page</button></div>
+    <div class="out" id="s12pageout"></div>
+  </section>
 </main>
 
 <script>
@@ -327,6 +339,11 @@
     return { ok: res.ok, status: res.status, data };
   }
 
+  async function get(url) {
+    const res = await fetch(url);
+    const data = await res.json();
+    return { ok: res.ok, status: res.status, data };
+  }
   function meta(a, ms) {
     return `${a.model} · ${a.inputTokens} in + ${a.outputTokens} out · ${ms} ms`;
   }
@@ -790,6 +807,29 @@
     ['none', 'request', 'auto'].forEach((m, i) => replies[i].ok
       ? toolsBox($('s11' + m), replies[i].data)
       : showError($('s11' + m), replies[i].data.error ?? `HTTP ${replies[i].status}`));
+  }));
+
+  // ── Steps 12–14 · MCP and the agent ──
+  function logTable(box, rows) {
+    if (!rows.length) return;
+    const table = document.createElement('table');
+    table.className = 'cases';
+    for (const r of rows) { const tr = table.insertRow(); r.forEach(c => tr.insertCell().textContent = c); }
+    box.append(table);
+  }
+  function para(box, text, hint) { const p = document.createElement('p'); p.textContent = text; if (hint) p.className = 'hint'; box.append(p); }
+
+  // The Notion demo: our endpoint makes two MCP tool calls; we show both, with the exact arguments sent
+  $('s12page').addEventListener('click', () => run($('s12page'), $('s12pageout'), async () => {
+    const r = await post('/mcp/notion/page', { title: $('s12title').value, text: $('s12text').value });
+    const d = r.data, box = $('s12pageout');
+    if (!d.steps) return showError(box, d.error ?? `HTTP ${r.status}`);
+    box.className = 'out' + (d.ok ? '' : ' err'); box.innerHTML = '';
+    box.append(el('p', 't-answer' + (d.ok ? '' : ' empty'), (d.ok ? '✅ ' : '❌ ') + d.message));
+    if (d.url) { const a = el('a', '', 'Open it in Notion ↗'); a.href = d.url; a.target = '_blank'; box.append(el('p'), a); }
+    d.steps.forEach((s, i) => box.append(
+      step(String(i + 1), `tools/call · ${s.tool}`, el('div', 'hint', 'arguments we sent'), jsonBlock(JSON.stringify(JSON.parse(s.arguments), null, 2)),
+           el('div', 'hint', s.failed ? 'Notion answered with an error' : 'Notion answered (shortened)'), el('div', 't-msg', s.result))));
   }));
 
 
