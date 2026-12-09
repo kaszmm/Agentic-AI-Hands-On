@@ -35,8 +35,13 @@ builder.AddHelpCentreSearch();
 // ── Step 12 (Session 8) · MCP servers from appsettings.json, started once and reused ──
 builder.Services.AddSingleton<McpServers>();
 
+// ── Step 13 (Session 9) · the orders table in Postgres (Steps/13-McpTools/OrdersDb.cs) ──
+builder.Services.AddSingleton(Npgsql.NpgsqlDataSource.Create(builder.Configuration.GetConnectionString("orders")!));
+builder.Services.AddSingleton<OrdersDb>();
+
 var app = builder.Build();
 app.UseDemoPlumbing();
+await OrdersDb.SeedAsync(app);      // creates the table + 4 orders on first start; only warns if the DB is down
 
 // ── Milestone 1 · Session 3: one interface, any provider ──
 app.MapAsk();            // step 1   POST /ask              Steps/01-Ask

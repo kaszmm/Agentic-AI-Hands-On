@@ -804,13 +804,13 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
       det.append(step('1', 'We sent', ...sent));
       det.append(step('2', 'Model replied (raw JSON)', jsonBlock(r.rawReply)));
       const next = calls
-        ? (d.mode === 'auto' ? '→ A tool request. UseFunctionInvocation() runs the C# method and starts the next round.'
+        ? (d.mode === 'auto' ? '→ A tool request. UseFunctionInvocation() runs the tool and starts the next round.'
                              : '→ A tool request. Nothing runs it in this mode, so the request is the whole reply.')
         : '→ Plain text. This is the final answer.';
       det.append(step('3', 'MEAI read it as', ...r.readAs.map(msgLine), el('p', 't-next', next)));
       if (calls && d.mode === 'auto') {
         const runs = d.toolsRun.slice(ran, ran + calls); ran += calls;
-        det.append(step('4', 'C# ran', ...runs.map(t => el('div', 't-msg', `${t.tool}(${t.arguments})\n→ ${t.result}`))));
+        det.append(step('4', 'Tool ran',...runs.map(t => el('div', 't-msg', `${t.tool}(${t.arguments})\n→ ${t.result}`))));
       }
       box.append(det);
     }
@@ -853,10 +853,8 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
     const [lane, model] = $('s13lane').value.split('|');
     const r = await post('/mcp-chat', { question: $('s13q').value, toolSet: $('s13set').value, lane, model: model || null });
     if (!r.ok) return showError($('s13out'), r.data.error ?? `HTTP ${r.status}`);
-    const d = r.data, box = $('s13out'); box.className = 'out'; box.innerHTML = '';
-    para(box, d.answer);
-    para(box, `${d.model} · ${d.toolsOffered.length} tools offered · ${d.modelCalls} model calls · ${d.inputTokens} in + ${d.outputTokens} out tokens · ${d.ms} ms`, true);
-    logTable(box, d.calls.map(c => [c.tool, c.arguments, c.result]));
+    // same view as tab 11: every round MEAI ↔ model, then the tool that ran (our C# or Notion over MCP)
+    toolsBox($('s13out'), { ...r.data, mode: 'auto', toolsRun: r.data.calls });
   }));
 
 

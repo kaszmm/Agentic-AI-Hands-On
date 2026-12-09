@@ -2,13 +2,12 @@
 //   POST /mcp-chat { question, toolSet: "read" | "write", lane, model }
 //   1 ListToolsAsync()        ask Notion's MCP server what it can do (step 12's server): 24 tools
 //   2 pick the ones we trust  an ALLOW-list: "read" = 3 tools that only look; "write" adds API-post-page
-//   3 add our own tool        GetOrderStatus from step 11: an McpClientTool is an AITool too, they mix in one list
+//   3 add our own tool        GetOrderStatus, now reading the orders table (OrdersDb.cs): an McpClientTool is an AITool too, they mix in one list
 //   4 the same two lines      options.Tools + UseFunctionInvocation(), exactly like step 11
 // Every tool call goes over JSON-RPC to a separate process (npx) that we did not write. That's the trust boundary.
 using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
-using Microsoft.Extensions.VectorData;
 
 public static class Step13
 {
@@ -17,8 +16,7 @@ public static class Step13
     static readonly HashSet<string> Write = [.. ReadOnly, "API-post-page"];
 
     public static void MapMcpChat(this WebApplication app) =>
-        app.MapPost("/mcp-chat", async (McpChatRequest body, McpServers servers, VectorStore store,
-                                        IEmbeddingGenerator<string, Embedding<float>> embeddings,
+        app.MapPost("/mcp-chat", async (McpChatRequest body, McpServers servers, OrdersDb orders,
                                         IServiceProvider services, IConfiguration config) =>
         {
             var lane = body.Lane ?? "cloud";
@@ -30,20 +28,20 @@ public static class Step13
             var allowed = body.ToolSet == "write" ? Write : ReadOnly;
             var offered = mcpTools.Where(t => allowed.Contains(t.Name)).ToList();
 
-            // 3 · one list, two kinds of tool: MCP (another process) + our C# method (this process)
-            var support = new SupportTools(store, embeddings, config);
-            List<AITool> tools = [.. offered, AIFunctionFactory.Create(support.GetOrderStatus)];
+            // 3 · one list, two kinds of tool: MCP (another process) + our C# method reading Postgres (this process)
+            List<AITool> tools = [.. offered, AIFunctionFactory.Create(orders.GetOrderStatus)];
 
             // 4 · Session 7's two lines
             var options = new ChatOptions { ModelId = model, Temperature = 0, Tools = tools };
-            var chat = services.GetRequiredKeyedService<IChatClient>(lane).AsBuilder().UseFunctionInvocation().Build();
+            var recorder = new RoundRecorder(services.GetRequiredKeyedService<IChatClient>(lane));   // step 11's recorder: every round MEAI ↔ model
+            var chat = recorder.AsBuilder().UseFunctionInvocation().Build();
 
-            List<ChatMessage> messages = [new(ChatRole.System, Rules), new(ChatRole.User, body.Question)];
+            List<ChatMessage> messages = [new(ChatRole.System, Rules(config["Notion:NotesPage"]!)), new(ChatRole.User, body.Question)];
             var clock = Stopwatch.StartNew();
             var reply = await chat.GetResponseAsync(messages, options);
 
             return new McpChatResult(body.Question, model, reply.Text, tools.Select(t => t.Name).ToList(), Calls(reply.Messages),
-                                     Math.Max(1, reply.Messages.Count(m => m.Role == ChatRole.Assistant)), clock.ElapsedMilliseconds,
+                                     recorder.Rounds, Math.Max(1, reply.Messages.Count(m => m.Role == ChatRole.Assistant)), clock.ElapsedMilliseconds,
                                      reply.Usage?.InputTokenCount ?? 0, reply.Usage?.OutputTokenCount ?? 0);
         });
 
@@ -68,10 +66,16 @@ public static class Step13
         return text.Length > 220 ? text[..220] + " …" : text;
     }
 
-    const string Rules = """
+    // The notes page is named here, from config: left to choose, the model picked "the latest edited page" and saved notes inside old notes.
+    // The title shape is spelled out because the Notion server's schema only says "properties: any object", so the model
+    // guessed "title": "text" and Notion answered 400 validation_error.
+    static string Rules(string notesPage) => $$$"""
         You are the support assistant for a food delivery app.
         The support team keeps notes in Notion. API-post-search with an empty query lists every page you can see;
-        read a page before you answer from it. To save a note, create a page under the top page with API-post-page.
+        read a page before you answer from it. To save a note, search for the page titled "{{{notesPage}}}" with API-post-search
+        (query = that title), then create the new page under that page's id with API-post-page. Never use any other page
+        as the parent, and never make up an id. Send the title in exactly this shape:
+        "properties": {"title": [{"text": {"content": "<your title>"}}]}
         For anything about a specific order, use GetOrderStatus. Never guess.
         If you have no tool for what is asked, say so. Never say you did something no tool call did.
         Answer in two or three sentences.
@@ -81,4 +85,4 @@ public static class Step13
 public sealed record McpChatRequest(string Question, string? ToolSet, string? Lane, string? Model);
 public sealed record ToolCallLog(string Tool, string Arguments, string Result);
 public sealed record McpChatResult(string Question, string Model, string Answer, List<string> ToolsOffered, List<ToolCallLog> Calls,
-                                   int ModelCalls, long Ms, long InputTokens, long OutputTokens);
+                                   List<ModelRound> Rounds, int ModelCalls, long Ms, long InputTokens, long OutputTokens);
