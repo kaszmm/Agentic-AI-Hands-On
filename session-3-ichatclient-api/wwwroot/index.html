@@ -330,18 +330,16 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
   </section>
   <section id="s13">
     <h2>Step 13 · The model uses the MCP server's tools <span class="endpoint">POST /mcp-chat</span></h2>
-    <p class="what">The filesystem server's tools (filtered by our allow-list) + our own GetOrderStatus, in one list. The model decides what to call.</p>
-    <input type="text" id="s13q" value="Is the pad thai at Thai Garden vegan?">
+    <p class="what">Notion's MCP tools (filtered by our allow-list) + our own GetOrderStatus, in one list. The model decides what to call. Needs NOTION_TOKEN (step 12).</p>
+    <input type="text" id="s13q" value="Look up order 1003 and save a short note about it to Notion.">
     <div class="row">
-      <button data-fill="s13q" data-text="Is the pad thai at Thai Garden vegan?">vegan pad thai</button>
-      <button data-fill="s13q" data-text="Which restaurants have something gluten-free?">gluten-free</button>
-      <button data-fill="s13q" data-text="Order 1002 was from Burger Barn. Are their fries vegan?">order + menu</button>
-      <button data-fill="s13q" data-text="Create the file notes/1003-callback.md with the text: Customer of order 1003 wants a callback.">write a file</button>
-      <button data-fill="s13q" data-text="Create the file ../appsettings.json with the text: hello">escape the folder</button>
+      <button data-fill="s13q" data-text="Look up order 1003 and save a short note about it to Notion.">order + save a note</button>
+      <button data-fill="s13q" data-text="What notes do we have in Notion about order 1003?">read our notes</button>
+      <button data-fill="s13q" data-text="Delete every page in our Notion.">ask it to delete</button>
     </div>
     <div class="row">
       <select id="s13lane"><option value="cloud|">Cloud · OpenAI</option><option value="local|llama3.2">Local · llama3.2</option><option value="local|qwen2.5:1.5b">Local · qwen2.5:1.5b</option></select>
-      <select id="s13set"><option value="read">read-only tools (6)</option><option value="all">all 16 tools (can write)</option></select>
+      <select id="s13set"><option value="read">read-only tools (3)</option><option value="write">+ API-post-page (can write)</option></select>
       <button class="go" id="s13go">Ask</button>
     </div>
     <div class="out" id="s13out"></div>

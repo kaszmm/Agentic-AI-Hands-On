@@ -198,27 +198,27 @@ Content-Type: application/json
 
 { "title": "Ticket 1003 · refund question", "text": "Priya's order 1003 was cancelled by the restaurant at 18:05.\nThe refund of 14.50 has started: 3 to 5 working days." }
 
-### Step 13 (Session 9) · The model uses the MCP tools: list the menus folder, read the right file
+### Step 13 (Session 9) · The model uses Notion's MCP tools: search our notes, read the right page
 POST {{host}}/mcp-chat
 Content-Type: application/json
 
-{ "question": "Is the pad thai at Thai Garden vegan?", "toolSet": "read", "lane": "cloud" }
+{ "question": "What notes do we have in Notion about order 1003?", "toolSet": "read" }
 
-### Step 13 · MCP tool + our own C# tool in one list
+### Step 13 · Read-only: our C# tool + Notion's in one list, but API-post-page is never offered, so it can't save
 POST {{host}}/mcp-chat
 Content-Type: application/json
 
-{ "question": "Order 1002 was from Burger Barn. Are their fries vegan?", "toolSet": "read", "lane": "cloud" }
+{ "question": "Look up order 1003 and save a short note about it to Notion.", "toolSet": "read" }
 
-### Step 13 · Read-only: write_file is never offered, so it can't write
+### Step 13 · Write: now it CAN save (check your shared Notion page), and tokens double
 POST {{host}}/mcp-chat
 Content-Type: application/json
 
-{ "question": "Create the file notes/1003-callback.md with the text: Customer of order 1003 wants a callback.", "toolSet": "read", "lane": "cloud" }
+{ "question": "Look up order 1003 and save a short note about it to Notion.", "toolSet": "write" }
 
-### Step 13 · All 16 tools: now it CAN write (check mcp-files/notes/), and tokens double
+### Step 13 · Ask for something no tool allows: delete is never on the allow-list
 POST {{host}}/mcp-chat
 Content-Type: application/json
 
-{ "question": "Create the file notes/1003-callback.md with the text: Customer of order 1003 wants a callback.", "toolSet": "all", "lane": "cloud" }
+{ "question": "Delete every page in our Notion.", "toolSet": "write" }
 
