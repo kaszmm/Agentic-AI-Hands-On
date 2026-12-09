@@ -3,7 +3,7 @@
 //   Rider: run "support API · appsettings.json" (the file picks OpenAI or Ollama), then open Steps.http
 //   and click ▶ next to each step, or use the tabs on the support-desk page at http://localhost:5080
 // This file is the table of contents: what gets registered, then one line per step.
-// Each step's code is in its own folder under Steps/ (01-Ask … 12-McpExplore). Helpers/ is plumbing.
+// Each step's code is in its own folder under Steps/ (01-Ask … 13-McpTools). Helpers/ is plumbing.
 using Microsoft.Extensions.AI;
 
 Env.Load();
@@ -35,8 +35,13 @@ builder.AddHelpCentreSearch();
 // ── Step 12 (Session 8) · MCP servers from appsettings.json, started once and reused ──
 builder.Services.AddSingleton<McpServers>();
 
+// ── Step 13 (Session 9) · the orders table in Postgres (Steps/13-McpTools/OrdersDb.cs) ──
+builder.Services.AddSingleton(Npgsql.NpgsqlDataSource.Create(builder.Configuration.GetConnectionString("orders")!));
+builder.Services.AddSingleton<OrdersDb>();
+
 var app = builder.Build();
 app.UseDemoPlumbing();
+await OrdersDb.SeedAsync(app);      // creates the table + 4 orders on first start; only warns if the DB is down
 
 // ── Milestone 1 · Session 3: one interface, any provider ──
 app.MapAsk();            // step 1   POST /ask              Steps/01-Ask
@@ -57,5 +62,6 @@ app.MapTools();          // step 11  POST /tools            Steps/11-Tools
 
 // ── Milestone 3 · Sessions 8–9: MCP ──
 app.MapNotionPage();     // step 12  POST /mcp/notion/page  Steps/12-McpExplore
+app.MapMcpChat();         // step 13  POST /mcp-chat         Steps/13-McpTools
 
 app.Run();

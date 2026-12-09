@@ -198,3 +198,27 @@ Content-Type: application/json
 
 { "title": "Ticket 1003 · refund question", "text": "Priya's order 1003 was cancelled by the restaurant at 18:05.\nThe refund of 14.50 has started: 3 to 5 working days." }
 
+### Step 13 (Session 9) · The model uses Notion's MCP tools: search our notes, read the right page
+POST {{host}}/mcp-chat
+Content-Type: application/json
+
+{ "question": "What notes do we have in Notion about order 1003?", "toolSet": "read" }
+
+### Step 13 · Read-only: our C# tool + Notion's in one list, but API-post-page is never offered, so it can't save
+POST {{host}}/mcp-chat
+Content-Type: application/json
+
+{ "question": "Look up order 1003 and save a short note about it to Notion.", "toolSet": "read" }
+
+### Step 13 · Write: now it CAN save (check your shared Notion page), and tokens double
+POST {{host}}/mcp-chat
+Content-Type: application/json
+
+{ "question": "Look up order 1003 and save a short note about it to Notion.", "toolSet": "write" }
+
+### Step 13 · Ask for something no tool allows: delete is never on the allow-list
+POST {{host}}/mcp-chat
+Content-Type: application/json
+
+{ "question": "Delete every page in our Notion.", "toolSet": "write" }
+

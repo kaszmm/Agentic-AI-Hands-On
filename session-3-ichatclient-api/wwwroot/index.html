@@ -118,6 +118,7 @@
   <button data-tab="s10">10 · Ask (RAG)</button>
   <button data-tab="s11">11 · Tools</button>
   <button data-tab="s12">12 · MCP server</button>
+  <button data-tab="s13">13 · MCP tools</button>
 </nav>
 
 <main>
@@ -326,6 +327,22 @@
 The refund of 14.50 has started and reaches her card in 3 to 5 working days.</textarea>
     <div class="row"><button class="go" id="s12page">Create the page</button></div>
     <div class="out" id="s12pageout"></div>
+  </section>
+  <section id="s13">
+    <h2>Step 13 · The model uses the MCP server's tools <span class="endpoint">POST /mcp-chat</span></h2>
+    <p class="what">Notion's MCP tools (filtered by our allow-list) + our own GetOrderStatus, in one list. The model decides what to call. Needs NOTION_TOKEN (step 12).</p>
+    <input type="text" id="s13q" value="Look up order 1003 and save a short note about it to Notion.">
+    <div class="row">
+      <button data-fill="s13q" data-text="Look up order 1003 and save a short note about it to Notion.">order + save a note</button>
+      <button data-fill="s13q" data-text="What notes do we have in Notion about order 1003?">read our notes</button>
+      <button data-fill="s13q" data-text="Delete every page in our Notion.">ask it to delete</button>
+    </div>
+    <div class="row">
+      <select id="s13lane"><option value="cloud|">Cloud · OpenAI</option><option value="local|llama3.2">Local · llama3.2</option><option value="local|qwen2.5:1.5b">Local · qwen2.5:1.5b</option></select>
+      <select id="s13set"><option value="read">read-only tools (3)</option><option value="write">+ API-post-page (can write)</option></select>
+      <button class="go" id="s13go">Ask</button>
+    </div>
+    <div class="out" id="s13out"></div>
   </section>
 </main>
 
@@ -787,13 +804,13 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
       det.append(step('1', 'We sent', ...sent));
       det.append(step('2', 'Model replied (raw JSON)', jsonBlock(r.rawReply)));
       const next = calls
-        ? (d.mode === 'auto' ? '→ A tool request. UseFunctionInvocation() runs the C# method and starts the next round.'
+        ? (d.mode === 'auto' ? '→ A tool request. UseFunctionInvocation() runs the tool and starts the next round.'
                              : '→ A tool request. Nothing runs it in this mode, so the request is the whole reply.')
         : '→ Plain text. This is the final answer.';
       det.append(step('3', 'MEAI read it as', ...r.readAs.map(msgLine), el('p', 't-next', next)));
       if (calls && d.mode === 'auto') {
         const runs = d.toolsRun.slice(ran, ran + calls); ran += calls;
-        det.append(step('4', 'C# ran', ...runs.map(t => el('div', 't-msg', `${t.tool}(${t.arguments})\n→ ${t.result}`))));
+        det.append(step('4', 'Tool ran',...runs.map(t => el('div', 't-msg', `${t.tool}(${t.arguments})\n→ ${t.result}`))));
       }
       box.append(det);
     }
@@ -830,6 +847,14 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
     d.steps.forEach((s, i) => box.append(
       step(String(i + 1), `tools/call · ${s.tool}`, el('div', 'hint', 'arguments we sent'), jsonBlock(JSON.stringify(JSON.parse(s.arguments), null, 2)),
            el('div', 'hint', s.failed ? 'Notion answered with an error' : 'Notion answered (shortened)'), el('div', 't-msg', s.result))));
+  }));
+
+  $('s13go').addEventListener('click', () => run($('s13go'), $('s13out'), async () => {
+    const [lane, model] = $('s13lane').value.split('|');
+    const r = await post('/mcp-chat', { question: $('s13q').value, toolSet: $('s13set').value, lane, model: model || null });
+    if (!r.ok) return showError($('s13out'), r.data.error ?? `HTTP ${r.status}`);
+    // same view as tab 11: every round MEAI ↔ model, then the tool that ran (our C# or Notion over MCP)
+    toolsBox($('s13out'), { ...r.data, mode: 'auto', toolsRun: r.data.calls });
   }));
 
 
