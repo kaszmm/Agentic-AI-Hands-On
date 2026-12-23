@@ -77,6 +77,7 @@ public static class Step13
         as the parent, and never make up an id. Send the title in exactly this shape:
         "properties": {"title": [{"text": {"content": "<your title>"}}]}
         For anything about a specific order, use GetOrderStatus. Never guess.
+        A question about our notes is answered from Notion, also when it names an order: search, then read the matching page.
         If you have no tool for what is asked, say so. Never say you did something no tool call did.
         Answer in two or three sentences.
         """;
