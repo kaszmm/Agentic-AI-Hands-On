@@ -22,40 +22,11 @@ public static class Step16
 
     public static void MapApproval(this WebApplication app)
     {
-        app.MapPost("/approval", async (ApprovalRequest body, VectorStore store, IEmbeddingGenerator<string, Embedding<float>> embeddings,
-                                        IServiceProvider services, IConfiguration config) =>
-        {
-            var id = body.SessionId ?? Guid.NewGuid().ToString("N")[..8];
-            if (!Conversations.TryGetValue(id, out var convo))
-            {
-                var support = new SupportTools(store, embeddings, config);
-                IList<AITool> tools =
-                [
-                    .. support.AsTools(),                                                  // look-ups: free to run
-                    new ApprovalRequiredAIFunction(AIFunctionFactory.Create(SendReply)),   // actions: need a yes
-                    new ApprovalRequiredAIFunction(AIFunctionFactory.Create(IssueVoucher)),
-                ];
-                var agent = Step15.Agent(services, config, body.Lane ?? "local", "SupportAgent", Instructions, tools);
-                convo = Conversations[id] = new Pending(agent, await agent.CreateSessionAsync(), []);
-            }
-            return await Run(id, convo, new ChatMessage(ChatRole.User, body.Ticket));
-        });
+        app.MapPost("/approval", (ApprovalRequest body, VectorStore store, IEmbeddingGenerator<string, Embedding<float>> embeddings,
+                                  IServiceProvider services, IConfiguration config) => Begin(body, store, embeddings, services, config));
 
         app.MapPost("/approval/{id}/decide", async (string id, Decision body) =>
-        {
-            if (!Conversations.TryGetValue(id, out var convo) || convo.Waiting.Count == 0)
-                return Results.BadRequest("Nothing is waiting for approval in this conversation.");
-
-            // Your answers go back as a message: one per waiting request. "each": [true, false] decides card by card,
-            // otherwise "approve" applies to all of them.
-            List<AIContent> answers = [.. convo.Waiting.Select((request, i) =>
-            {
-                var yes = body.Each is { } each && i < each.Count ? each[i] : body.Approve;
-                return request.CreateResponse(yes, yes ? null : body.Reason);   // the reason goes with a "no"
-            })];
-            convo.Waiting.Clear();
-            return Results.Ok(await Run(id, convo, new ChatMessage(ChatRole.User, answers)));
-        });
+            await Decide(id, body) is { } result ? Results.Ok(result) : Results.BadRequest("Nothing is waiting for approval in this conversation."));
 
         app.MapGet("/approval/{id}/memory", async (string id) =>
             Conversations.TryGetValue(id, out var convo)
@@ -63,6 +34,42 @@ public static class Step16
                 : Results.NotFound());
 
         app.MapGet("/outbox", () => Outbox);
+    }
+
+    // internal: step 17 (Evaluate.cs) drives the same code as the endpoints, so it tests what really runs
+    internal static async Task<ApprovalResult> Begin(ApprovalRequest body, VectorStore store, IEmbeddingGenerator<string, Embedding<float>> embeddings,
+                                                     IServiceProvider services, IConfiguration config)
+    {
+        var id = body.SessionId ?? Guid.NewGuid().ToString("N")[..8];
+        if (!Conversations.TryGetValue(id, out var convo))
+        {
+            var support = new SupportTools(store, embeddings, config);
+            IList<AITool> tools =
+            [
+                .. support.AsTools(),                                                  // look-ups: free to run
+                new ApprovalRequiredAIFunction(AIFunctionFactory.Create(SendReply)),   // actions: need a yes
+                new ApprovalRequiredAIFunction(AIFunctionFactory.Create(IssueVoucher)),
+            ];
+            var agent = Step15.Agent(services, config, body.Lane ?? "local", "SupportAgent", Instructions, tools);
+            convo = Conversations[id] = new Pending(agent, await agent.CreateSessionAsync(), []);
+        }
+        return await Run(id, convo, new ChatMessage(ChatRole.User, body.Ticket));
+    }
+
+    // null = nothing was waiting
+    internal static async Task<ApprovalResult?> Decide(string id, Decision body)
+    {
+        if (!Conversations.TryGetValue(id, out var convo) || convo.Waiting.Count == 0) return null;
+
+        // Your answers go back as a message: one per waiting request. "each": [true, false] decides card by card,
+        // otherwise "approve" applies to all of them.
+        List<AIContent> answers = [.. convo.Waiting.Select((request, i) =>
+        {
+            var yes = body.Each is { } each && i < each.Count ? each[i] : body.Approve;
+            return request.CreateResponse(yes, yes ? null : body.Reason);   // the reason goes with a "no"
+        })];
+        convo.Waiting.Clear();
+        return await Run(id, convo, new ChatMessage(ChatRole.User, answers));
     }
 
     static async Task<ApprovalResult> Run(string id, Pending convo, ChatMessage message)

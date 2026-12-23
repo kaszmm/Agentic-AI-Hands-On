@@ -68,6 +68,13 @@
   table.cases td { border-top: 1px solid var(--line); padding: 5px 4px; vertical-align: top; }
   table.cases td { overflow-wrap: anywhere; }
   @media (max-width: 720px) { .out table.cases td { display: block; border-top: 0; padding: 2px 4px; } .out table.cases tr td:first-child { border-top: 1px solid var(--line); padding-top: 8px; font-weight: 600; } }
+  /* tab 17: wide results scroll inside their own box, with the header row kept in view */
+  .wide { overflow: auto; max-height: 70vh; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .wide table.cases { margin: 0; width: max-content; min-width: 100%; font-size: .9rem; }
+  .out .wide table.cases td { display: table-cell; padding: 8px 12px; border-top: 1px solid var(--line); min-width: 84px; max-width: 420px; white-space: pre-line; overflow-wrap: break-word; }
+  .out .wide table.cases td.long { min-width: 260px; }
+  .out .wide table.cases td:first-child { min-width: 0; }
+  .out .wide table.cases tr:first-child td { position: sticky; top: -1px; background: var(--bg); font-weight: 600; white-space: nowrap; }
   table.cases td.ms { font-family: var(--mono); color: var(--muted); text-align: right; white-space: nowrap; }
   .pass { color: var(--good); font-weight: 700; } .fail { color: var(--bad); font-weight: 700; }
   /* Step 11: one row per mode, one card per round trip */
@@ -291,7 +298,7 @@
         <option value="local|qwen2.5:1.5b">Local · qwen2.5:1.5b</option>
         <option value="cloud|">Cloud · OpenAI</option>
       </select>
-      <label class="hint">cut-off <input type="number" id="s10min" value="0.5" min="0" max="1" step="0.05" style="width:70px"></label>
+      <label class="hint">cut-off <input type="number" id="s10min" value="0.3" min="0" max="1" step="0.05" style="width:70px"></label>
       <button class="go" id="s10go">Ask both</button>
     </div>
     <div class="two">
@@ -410,11 +417,13 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
   </section>
   <section id="s17">
     <h2>Step 17 · Score it on a test set <span class="endpoint">POST /eval</span></h2>
-    <p class="what">12 questions with expected answers, run through step 10's RAG assistant. Scored by plain string checks and by an LLM judge (Microsoft.Extensions.AI.Evaluation). One run, one number.</p>
+    <p class="what">12 questions with expected answers, run through step 10's RAG assistant. Scored by plain string checks and by an LLM judge (Microsoft.Extensions.AI.Evaluation). Run each case several times (trials) to see pass@k and pass^k. The second button runs the step 16 agent and grades the outbox: what happened, not what it said.</p>
     <div class="row">
       <select id="s17lane"><option value="local">Local · llama3.2</option><option value="cloud">Cloud · OpenAI</option></select>
       <label class="hint"><input type="checkbox" id="s17judge" checked> LLM judge (costs cloud tokens)</label>
+      <label class="hint">Trials <select id="s17trials"><option>1</option><option selected>3</option><option>5</option></select></label>
       <button class="go" id="s17go">Run the test set</button>
+      <button class="go" id="s17outcome">Run the outcome checks (agent + outbox)</button>
     </div>
     <div class="out" id="s17out"></div>
   </section>
@@ -908,6 +917,13 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
     for (const r of rows) { const tr = table.insertRow(); r.forEach(c => tr.insertCell().textContent = c); }
     box.append(table);
   }
+  function wideTable(box, rows, long) {   // long: indexes of the columns that hold sentences
+    const wrap = document.createElement('div');
+    wrap.className = 'wide'; wrap.tabIndex = 0; wrap.setAttribute('role', 'region'); wrap.setAttribute('aria-label', 'Results table, scrollable');
+    logTable(wrap, rows);
+    for (const tr of wrap.querySelectorAll('tr')) long.forEach(i => tr.cells[i].className = 'long');
+    box.append(wrap);
+  }
   function para(box, text, hint) { const p = document.createElement('p'); p.textContent = text; if (hint) p.className = 'hint'; box.append(p); }
 
   // The Notion demo: our endpoint makes two MCP tool calls; we show both, with the exact arguments sent
@@ -1019,13 +1035,23 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
 
   // ── Step 17 · evaluation ──
   $('s17go').addEventListener('click', () => run($('s17go'), $('s17out'), async () => {
-    const r = await post('/eval', { lane: $('s17lane').value, judge: $('s17judge').checked });
+    const r = await post('/eval', { lane: $('s17lane').value, judge: $('s17judge').checked, trials: +$('s17trials').value });
     if (!r.ok) return showError($('s17out'), r.data.error ?? `HTTP ${r.status}`);
     const d = r.data, box = $('s17out'); box.className = 'out'; box.innerHTML = '';
     para(box, `${d.model}: ${d.passed}/${d.total} passed · ${d.averageEquivalence == null ? 'no judge' : 'average equivalence ' + d.averageEquivalence + ' / 5'} · ${Math.round(d.ms / 1000)} s`);
-    logTable(box, [['', 'Question', 'Answer', 'Mentions', 'Cites', 'Equiv.', 'Grounded'],
+    para(box, `${d.trials} trials per case · pass@${d.trials} (at least one passed): ${d.passAtK}/${d.total} · pass^${d.trials} (every trial passed): ${d.passPowK}/${d.total}`);
+    if (d.averageEquivalence == null) para(box, 'Equiv. and Grounded are "off" because the LLM judge box was not ticked for this run.', true);
+    wideTable(box, [['', 'Question', 'Answer', 'Mentions', 'Cites', 'Equiv.', 'Grounded', 'Trials passed'],
       ...d.rows.map(x => [x.pass ? '✅' : '❌', x.question, x.answer, x.mentions ? 'yes' : x.mentionsNote, x.cites ? 'yes' : 'no',
-                          x.equivalence ?? '–', x.groundedness ?? '–'])]);
+                          x.equivalence ?? 'off', x.groundedness ?? (x.equivalence == null ? 'off' : 'no articles'), `${x.trialsPassed}/${x.trials}`])], [1, 2]);
+  }));
+  $('s17outcome').addEventListener('click', () => run($('s17outcome'), $('s17out'), async () => {
+    const r = await post('/eval/outcome', { lane: 'cloud', trials: +$('s17trials').value });
+    if (!r.ok) return showError($('s17out'), r.data.error ?? `HTTP ${r.status}`);
+    const d = r.data, box = $('s17out'); box.className = 'out'; box.innerHTML = '';
+    para(box, `${d.model}: ${d.trials} trials per case · pass@${d.trials}: ${d.passAtK}/${d.total} · pass^${d.trials}: ${d.passPowK}/${d.total} · ${Math.round(d.ms / 1000)} s`);
+    wideTable(box, [['', 'Case', 'Expected outcome', 'Trials passed', 'What was really sent (last trial)'],
+      ...d.rows.map(x => [x.trialsPassed === x.trials ? '✅' : '❌', x.case, x.expect, `${x.trialsPassed}/${x.trials}`, x.sent.join('\n') || '(nothing)'])], [1, 2, 4]);
   }));
 
 </script>

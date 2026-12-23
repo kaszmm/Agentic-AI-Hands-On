@@ -69,5 +69,6 @@ app.MapAgent();          // step 14  POST /agent            Steps/14-Agent
 app.MapWriterReviewer();  // step 15  POST /review-reply      Steps/15-WriterReviewer
 app.MapApproval();        // step 16  POST /approval, /approval/{id}/decide   Steps/16-HumanApproval
 app.MapEvaluation();      // step 17  POST /eval              Steps/17-Evaluation
+app.MapOutcomeEvaluation();   // step 17  POST /eval/outcome      Steps/17-Evaluation
 
 app.Run();
