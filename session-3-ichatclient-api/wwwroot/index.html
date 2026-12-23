@@ -124,6 +124,7 @@
   <button data-tab="s12">12 · MCP server</button>
   <button data-tab="s13">13 · MCP tools</button>
   <button data-tab="s14">14 · Agent</button>
+  <button data-tab="s15">15 · Writer → Reviewer</button>
 </nav>
 
 <main>
@@ -372,6 +373,22 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
       <button data-fill="s14q" data-text="Make it shorter and more apologetic.">follow-up: shorter</button>
       <button data-fill="s14q" data-text="Priya just called back: she wants a call at 6 pm about the refund. Add that to her ticket.">follow-up: add to ticket</button>
     </div>
+  </section>
+  <section id="s15">
+    <h2>Step 15 · Writer → Reviewer <span class="endpoint">POST /review-reply</span></h2>
+    <p class="what">Two agents. The Writer drafts the reply with its tools. The Reviewer gets only the ticket, the facts and the draft, and approves or lists problems. Problems go back to the Writer.</p>
+    <input type="text" id="s15q" value="My pizza came cold AND an hour late, this is the second time!! - Tom">
+    <div class="row">
+      <button data-fill="s15q" data-text="My pizza came cold AND an hour late, this is the second time!! - Tom">cold + late</button>
+      <button data-fill="s15q" data-text="Hi, my order 1003 got cancelled and I am starving. When do I get my money back? - Priya">cancelled order</button>
+    </div>
+    <div class="row">
+      <label class="hint">Writer <select id="s15w"><option value="local">Local · llama3.2</option><option value="cloud">Cloud · OpenAI</option></select></label>
+      <label class="hint">Reviewer <select id="s15r"><option value="cloud">Cloud · OpenAI</option><option value="local">Local · llama3.2</option></select></label>
+      <label class="hint">Rounds <select id="s15n"><option>1</option><option selected>2</option><option>3</option></select></label>
+      <button class="go" id="s15go">Run</button>
+    </div>
+    <div class="out" id="s15out"></div>
   </section>
 </main>
 
@@ -920,6 +937,20 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
   $('s14go').addEventListener('click', agentChat);
   $('s14q').addEventListener('keydown', e => { if (e.key === 'Enter') agentChat(); });
 
+
+  // ── Steps 15–16 · two agents, and a human in the loop ──
+  $('s15go').addEventListener('click', () => run($('s15go'), $('s15out'), async () => {
+    const r = await post('/review-reply', { ticket: $('s15q').value, writer: $('s15w').value, reviewer: $('s15r').value, maxRounds: +$('s15n').value });
+    if (!r.ok) return showError($('s15out'), r.data.error ?? `HTTP ${r.status}`);
+    const d = r.data, box = $('s15out'); box.className = 'out'; box.innerHTML = '';
+    para(box, `${d.approved ? '✅ Approved' : '⛔ Not approved after ' + d.rounds.length + ' round(s): a human should take it'} · ${d.ms} ms`);
+    for (const x of d.rounds) {
+      para(box, `Round ${x.number} · Writer's draft:`, true);
+      const pre = document.createElement('pre'); pre.textContent = x.draft; box.append(pre);
+      para(box, x.approved ? 'Reviewer: approved' : 'Reviewer: ' + x.problems.join(' · '));
+    }
+    logTable(box, d.facts.map(f => [f.tool, f.arguments, f.result]));
+  }));
 
 </script>
 </body>
