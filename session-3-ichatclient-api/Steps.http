@@ -271,3 +271,27 @@ Content-Type: application/json
 
 { "ticket": "My pizza came cold AND an hour late, this is the second time!! - Tom", "writer": "cloud", "reviewer": "cloud" }
 
+### Step 16 (Session 12) · Start: look-ups run, actions wait for you
+POST {{host}}/approval
+Content-Type: application/json
+
+{ "ticket": "Order 1002 came cold AND an hour late, second time this month!! - Tom", "sessionId": "tom", "lane": "cloud" }
+
+### Step 16 · Approve the first card, reject the second (with a reason)
+POST {{host}}/approval/tom/decide
+Content-Type: application/json
+
+{ "approve": true, "each": [true, false], "reason": "Delivery logs show it was 20 minutes late, not an hour." }
+
+### Step 16 · Approve everything that is waiting
+POST {{host}}/approval/tom/decide
+Content-Type: application/json
+
+{ "approve": true }
+
+### Step 16 · What the agent remembers (a JSON document you could save)
+GET {{host}}/approval/tom/memory
+
+### Step 16 · What really happened
+GET {{host}}/outbox
+

@@ -125,6 +125,7 @@
   <button data-tab="s13">13 · MCP tools</button>
   <button data-tab="s14">14 · Agent</button>
   <button data-tab="s15">15 · Writer → Reviewer</button>
+  <button data-tab="s16">16 · Approval</button>
 </nav>
 
 <main>
@@ -389,6 +390,22 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
       <button class="go" id="s15go">Run</button>
     </div>
     <div class="out" id="s15out"></div>
+  </section>
+  <section id="s16">
+    <h2>Step 16 · A human approves <span class="endpoint">POST /approval</span></h2>
+    <p class="what">Look-ups run freely. Actions (IssueVoucher, SendReply) stop and wait for you. Approve or reject each card, then check the outbox: that is what really happened.</p>
+    <input type="text" id="s16q" value="Order 1002 came cold AND an hour late, second time this month!! - Tom">
+    <div class="row">
+      <select id="s16lane"><option value="cloud">Cloud · OpenAI</option><option value="local">Local · llama3.2</option></select>
+      <button class="go" id="s16go">Start</button>
+      <input type="text" id="s16reason" placeholder="Reason, sent with a no" value="Delivery logs show it was 20 minutes late, not an hour." style="flex:1">
+      <button id="s16send">Send my decisions</button>
+      <button id="s16mem">Show memory</button>
+      <span class="hint" id="s16session">session: (new)</span>
+    </div>
+    <div class="out" id="s16out"></div>
+    <h3>Outbox</h3>
+    <div class="out" id="s16outbox"></div>
   </section>
 </main>
 
@@ -951,6 +968,43 @@ The refund of 14.50 has started and reaches her card in 3 to 5 working days.</te
     }
     logTable(box, d.facts.map(f => [f.tool, f.arguments, f.result]));
   }));
+
+  let approvalSession = null;
+  async function showOutbox() { const r = await get('/outbox'); $('s16outbox').textContent = r.ok && r.data.length ? r.data.join('\n') : '(nothing sent yet)'; }
+  function approvalBox(d) {
+    const box = $('s16out'); box.className = 'out'; box.innerHTML = '';
+    approvalSession = d.sessionId; $('s16session').textContent = 'session: ' + d.sessionId;
+    para(box, d.status === 'done' ? '✅ Done' : '✋ Waiting for you: tick the actions you approve');
+    d.waiting.forEach((c, i) => {
+      const l = document.createElement('label'); l.style.display = 'block';
+      l.innerHTML = `<input type="checkbox" class="s16ok" checked> <b></b> <code></code>`;
+      l.querySelector('b').textContent = c.tool; l.querySelector('code').textContent = c.arguments; box.append(l);
+    });
+    if (d.reply) { const pre = document.createElement('pre'); pre.textContent = d.reply; box.append(pre); }
+    if (d.sent.length) para(box, 'Really happened: ' + d.sent.join(' · '), true);
+    logTable(box, d.steps.map(c => [c.tool, c.arguments, c.result]));
+    showOutbox();
+  }
+  $('s16go').addEventListener('click', () => run($('s16go'), $('s16out'), async () => {
+    approvalSession = null;
+    const r = await post('/approval', { ticket: $('s16q').value, lane: $('s16lane').value });
+    if (!r.ok) return showError($('s16out'), r.data.error ?? `HTTP ${r.status}`);
+    approvalBox(r.data);
+  }));
+  $('s16send').addEventListener('click', () => {
+    const each = [...document.querySelectorAll('.s16ok')].map(c => c.checked);   // read the ticks before run() clears the box
+    run($('s16send'), $('s16out'), async () => {
+      const r = await post(`/approval/${approvalSession}/decide`, { approve: true, each, reason: $('s16reason').value });
+      if (!r.ok) return showError($('s16out'), r.data.error ?? r.data ?? `HTTP ${r.status}`);
+      approvalBox(r.data);
+    });
+  });
+  $('s16mem').addEventListener('click', async () => {
+    if (!approvalSession) return;
+    const r = await fetch(`/approval/${approvalSession}/memory`); const pre = document.createElement('pre');
+    pre.textContent = JSON.stringify(await r.json(), null, 2); $('s16out').append(pre);
+  });
+  showOutbox();
 
 </script>
 </body>
